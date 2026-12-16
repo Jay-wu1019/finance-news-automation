@@ -2,9 +2,10 @@ name: Update Finance News
 
 on:
   schedule:
-    - cron: '30 5 * * 1-5'
-    - cron: '45 5 * * 1-5'
-    - cron: '0 6 * * 1-5'
+    # 台灣時間 08:17 盤前、11:07 盤中、14:07 盤後（GitHub 排程可能延遲，僅作備援）
+    - cron: '17 0 * * 1-5'
+    - cron: '7 3 * * 1-5'
+    - cron: '7 6 * * 1-5'
   workflow_dispatch:
 
 permissions:
