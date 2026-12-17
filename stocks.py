@@ -82,9 +82,16 @@ def load_listed():
 
 def load_otc():
     """櫃買中心上櫃股票與 ETF（檔案大、回應慢，給長一點時間）"""
+    url = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
+    try:
+        data = get(url, timeout=100)
+    except Exception as e:  # 這個來源常傳到一半斷線，再試一次
+        log.warning("櫃買中心第一次失敗，重試：%s", e)
+        time.sleep(5)
+        data = get(url, timeout=100)
     return [row(OTC, r["SecuritiesCompanyCode"], r["CompanyName"].strip(), r["SecuritiesCompanyCode"] + ".TWO",
                 ref=num(r["Close"]), rd=roc(r["Date"]))
-            for r in get("https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes", timeout=100)
+            for r in data
             if TW_CODE.match(r["SecuritiesCompanyCode"])]
 
 
@@ -160,12 +167,28 @@ def priced(r, meta, exdiv):
     return p, (p / prev - 1) * 100, t
 
 
+def roll(r, closed):
+    """
+    沿用舊名單時，把核對基準往前推到最近一次「已核對過的收盤價」，名單連續幾天抓不到也不會過期。
+    只有收盤後產生的檔案能這樣做；盤中的價格不是收盤價。
+    """
+    r = dict(r)
+    p, t = r.pop("p", None), r.pop("t", None)
+    r.pop("g", None), r.pop("x", None)
+    if closed and p and t and r["m"] in (LISTED, OTC):
+        day = datetime.fromtimestamp(t, TPE).date().isoformat()
+        if day > r.get("rd", ""):
+            r["ref"], r["rd"] = p, day
+    return r
+
+
 def build():
     try:
         with open(PATH, encoding="utf-8") as f:
-            old = json.load(f)["rows"]
+            data = json.load(f)
+        old, closed = data["rows"], not data["tw"]
     except Exception:
-        old = []
+        old, closed = [], False
     rows = []
     for fn, markets in ((load_listed, (LISTED,)), (load_otc, (OTC,)), (load_us, (US, US_ETF))):
         try:
@@ -173,7 +196,7 @@ def build():
             if len(part) < 300:
                 raise ValueError(f"只有 {len(part)} 筆")
         except Exception as e:
-            part = [{k: v for k, v in r.items() if k not in ("p", "g", "t", "x")} for r in old if r["m"] in markets]
+            part = [roll(r, closed) for r in old if r["m"] in markets]
             log.warning("%s 失敗，沿用舊名單 %d 筆：%s", fn.__name__, len(part), e)
         rows += part
     exdiv = load_exdiv()
