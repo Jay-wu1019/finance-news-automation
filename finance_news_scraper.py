@@ -50,7 +50,7 @@ SECTORS = {"半導體類指數": "半導體", "電子零組件類指數": "電�
 # 八卦、社會案件，以及報明牌、喊目標價、券商推薦類的標題都不放上頁面
 NEWS_BLOCK = re.compile(
     "婚外情|緋聞|外遇|性侵|性騷|情婦|醜聞|命案|自殺|輕生|殺害|裸照|"
-    "目標價|明牌|漲停|晨訊|晨報|投資建議|抄底|撿便宜|飆股|這檔|這\\d+檔|\\d+檔|高股息ETF|喊買|喊賣|下看|上看|血洗|殺紅眼|走私|遭竊|竊盜|逮捕|貼息|巴逆逆|反指標")
+    "目標價|明牌|漲停|晨訊|晨報|投資建議|抄底|撿便宜|飆股|這檔|這\\d+檔|\\d+檔|高股息ETF|喊買|喊賣|下看|上看|血洗|殺紅眼|走私|遭竊|竊盜|逮捕|貼息|買進時機|進場時機|巴逆逆|反指標")
 # 同一個主角一次只留一則，避免整排都是同一家公司
 NEWS_TOPICS = ["台積電", "黃仁勳|輝達", "川普", "鴻海", "聯發科", "Google", "特斯拉|馬斯克", "比特幣"]
 
@@ -63,14 +63,17 @@ def get_json(url, **params):
     return r.json()
 
 
-def fetch_quote(symbol, name=""):
+def fetch_quote(symbol, name="", official=None):
     """
     前一日收盤一律取 range=1d 的 chartPreviousClose。
     舊寫法拿「5 日序列倒數第二筆」，Yahoo 偶爾漏掉一天就會比到前兩天，漲跌幅整個錯掉。
+    official 是證交所的 (日期, 前一日收盤)，日期相符時優先採用：Yahoo 清晨換日延遲時，前一日收盤會停在更早一天。
     """
     day = get_json(YAHOO + symbol, interval="1d", range="1d")["chart"]["result"][0]["meta"]
     month = get_json(YAHOO + symbol, interval="1d", range="1mo")["chart"]["result"][0]
     price, prev = day["regularMarketPrice"], day["chartPreviousClose"]
+    if official and datetime.fromtimestamp(day["regularMarketTime"], TPE).date() == official[0]:
+        prev = official[1]
     if not price or not prev:
         raise ValueError("缺少現價或前一日收盤")
 
@@ -82,6 +85,9 @@ def fetch_quote(symbol, name=""):
             bars[-2] = (bars[-2][0], prev)
         elif abs(known / prev - 1) > 0.002:
             raise ValueError(f"前一日收盤對不起來：{known} / {prev}")
+        # 兩天收盤很接近時上面的容許值擋不住，再確認 prev 不是更早一天的收盤
+        elif len(bars) > 2 and bars[-3][1] and abs(prev - bars[-3][1]) < abs(prev - known):
+            raise ValueError(f"前一日收盤停在更早一天：{known} / {prev}")
     bars[-1] = (bars[-1][0], price)
 
     period = day.get("currentTradingPeriod", {}).get("regular", {})
@@ -107,6 +113,18 @@ def fetch_many(items):
     return out
 
 
+def same_session(*groups):
+    """美股各檔要是同一個交易日；Yahoo 更新較慢、還停在前一天的項目不採用"""
+    latest = max((q["time"].date() for g in groups for q in g), default=None)
+    out = []
+    for g in groups:
+        for q in g:
+            if q["time"].date() != latest:
+                log.warning("跳過 %s：還停在 %s", q["symbol"], q["time"].date())
+        out.append([q for q in g if q["time"].date() == latest])
+    return out
+
+
 def roc_date(text):
     return datetime(int(text[:-4]) + 1911, int(text[-4:-2]), int(text[-2:])).date()
 
@@ -115,11 +133,13 @@ def fetch_twse():
     """證交所公開資料：類股指數，以及用來核對 Yahoo 的官方收盤價"""
     rows = get_json(TWSE + "MI_INDEX")
     day = roc_date(rows[0]["日期"])
-    sectors, official = [], {}
+    sectors, official, tw_prev = [], {}, None
     for r in rows:
         try:
             if r["指數"] == "發行量加權股價指數":
-                official["^TWII"] = float(r["收盤指數"].replace(",", ""))
+                close = official["^TWII"] = float(r["收盤指數"].replace(",", ""))
+                points = abs(float(r["漲跌點數"].replace(",", "")))
+                tw_prev = (day, round(close + (points if r["漲跌"] == "-" else -points), 2))
             elif r["指數"] in SECTORS:
                 pct = abs(float(r["漲跌百分比"]))
                 sectors.append((SECTORS[r["指數"]], -pct if r["漲跌"] == "-" else pct))
@@ -131,7 +151,7 @@ def fetch_twse():
         for r in stocks:
             if r["Code"] + ".TW" in codes and r["ClosingPrice"]:
                 official[r["Code"] + ".TW"] = float(r["ClosingPrice"].replace(",", ""))
-    return {"date": day, "sectors": sorted(sectors, key=lambda s: -s[1]), "official": official}
+    return {"date": day, "sectors": sorted(sectors, key=lambda s: -s[1]), "official": official, "tw_prev": tw_prev}
 
 
 def check_tw(quote, twse):
@@ -261,7 +281,9 @@ def highlights(tw, us_idx, us_stocks, macro):
     if us_idx:
         ups = sum(q["pct"] > 0 for q in us_idx)
         n = len(us_idx)
-        title = "美股主要指數全漲" if ups == n else "美股主要指數全跌" if ups == 0 else f"美股主要指數 {ups} 漲 {n - ups} 跌"
+        full = n == len(US_INDICES)  # 有指數缺資料時不能說「全漲」「全跌」
+        title = ("美股主要指數全漲" if full and ups == n else "美股主要指數全跌" if full and ups == 0
+                 else f"美股主要指數 {ups} 漲 {n - ups} 跌")
         big = max(us_idx, key=lambda q: abs(q["pct"]))
         body = f'變動最大的是{big["name"]}，{move(big["pct"])}。'
         if us_stocks:
@@ -343,6 +365,9 @@ def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news):
     now = datetime.now(TPE)
     hi = "".join(f'<li class="{c}"><h3>{t}</h3><p>{b}</p></li>' for t, b, c in highlights(tw, us_idx, us_stocks, macro))
     idx = "".join(f'<li><b>{q["name"]}</b><span class="v">{q["price"]:,.0f}</span><span class="p {cls(q["pct"])}">{pct(q["pct"])}</span></li>' for q in us_idx)
+    if us_idx:
+        have = {q["symbol"] for q in us_idx}
+        idx += "".join(f'<li><b>{n}</b><span class="v">暫無</span></li>' for s, n in US_INDICES if s not in have)
     us_stamp = f"美東時間 {stamp(us_idx[0])}" if us_idx else "暫無資料"
     desc = "每日市場，用聽得懂的話拆解給你看。台股、美股、匯率與財經新聞重點整理。"
     preview = ('<meta name="claude:search" content="台股與美股每日行情頁：加權指數走勢、三個白話重點、財經新聞、類股冷熱、匯率與商品。深藍配金色的一頁式財經網站。">'
@@ -398,12 +423,14 @@ c.addEventListener('keydown',e=>{{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
 
 def main():
     twse = safe(fetch_twse, None)
-    tw = fetch_many([("^TWII", "加權指數")])
+    quote = safe(lambda: fetch_quote("^TWII", "加權指數", twse and twse["tw_prev"]), None)
+    tw = [quote] if quote else []
     if not tw or not check_tw(tw[0], twse):
         log.error("大盤數字缺漏或與證交所不符，保留現有頁面")
         sys.exit(1)
     tw_stocks = [q for q in fetch_many(TW_STOCKS) if check_tw(q, twse)]
-    page = render(tw[0], tw_stocks, fetch_many(US_INDICES), fetch_many(US_STOCKS),
+    us_idx, us_stocks = same_session(fetch_many(US_INDICES), fetch_many(US_STOCKS))
+    page = render(tw[0], tw_stocks, us_idx, us_stocks,
                   {q["symbol"]: q for q in fetch_many(MACRO)}, twse,
                   safe(fetch_tw_news, []), safe(fetch_us_news, []))
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
