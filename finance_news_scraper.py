@@ -43,7 +43,7 @@ TW_STOCKS = [("2330.TW", "台積電"), ("2454.TW", "聯發科"), ("2317.TW", "�
 US_INDICES = [("^DJI", "道瓊工業"), ("^GSPC", "標普 500"), ("^IXIC", "那斯達克"), ("^SOX", "費城半導體")]
 US_STOCKS = [("AAPL", "蘋果"), ("MSFT", "微軟"), ("NVDA", "輝達"), ("TSLA", "特斯拉"), ("META", "Meta"),
              ("GOOGL", "Alphabet"), ("AMZN", "亞馬遜"), ("NFLX", "網飛"), ("INTC", "英特爾"), ("TSM", "台積電 ADR")]
-MACRO = ["USDTWD=X", "JPYTWD=X", "AUDTWD=X", "GC=F", "CL=F", "^VIX"]
+MACRO = ["USDTWD=X", "AUDTWD=X", "GC=F", "CL=F", "^VIX"]
 SECTORS = {"半導體類指數": "半導體", "電子零組件類指數": "電子零組件", "電腦及週邊設備類指數": "電腦週邊",
            "金融保險類指數": "金融保險", "航運類指數": "航運", "塑膠類指數": "塑膠", "鋼鐵類指數": "鋼鐵",
            "生技醫療類指數": "生技醫療", "建材營造類指數": "建材營造", "觀光餐旅類指數": "觀光餐旅",
@@ -52,7 +52,7 @@ SECTORS = {"半導體類指數": "半導體", "電子零組件類指數": "電�
 # 八卦、社會案件，以及報明牌、喊目標價、券商推薦類的標題都不放上頁面
 NEWS_BLOCK = re.compile(
     "婚外情|緋聞|外遇|性侵|性騷|情婦|醜聞|命案|自殺|輕生|殺害|裸照|"
-    "目標價|明牌|漲停|晨訊|晨報|投資建議|抄底|撿便宜|飆股|這檔|這\\d+檔|\\d+檔|高股息ETF|喊買|喊賣|下看|上看|血洗|殺紅眼|走私|遭竊|竊盜|逮捕|貼息|買進時機|進場時機|巴逆逆|反指標|吃肉|點名.{0,4}族群|法人點名|買進理由|[兩二三四五六七八九十]檔")
+    "目標價|明牌|漲停|晨訊|晨報|投資建議|抄底|撿便宜|飆股|這檔|這\\d+檔|\\d+檔|高股息(?:ETF|基金)|喊買|喊賣|下看|上看|血洗|殺紅眼|走私|遭竊|竊盜|逮捕|貼息|買進時機|進場時機|巴逆逆|反指標|吃肉|點名.{0,4}族群|法人點名|買進理由|[兩二三四五六七八九十]檔")
 # 同一個主角一次只留一則，避免整排都是同一家公司
 NEWS_TOPICS = ["台積電", "黃仁勳|輝達", "川普", "鴻海", "聯發科", "Google", "特斯拉|馬斯克", "比特幣"]
 
@@ -162,6 +162,20 @@ def fetch_many(items):
             out.append(fetch_quote(symbol, name))
         except Exception as e:
             log.warning("跳過 %s：%s", symbol, e)
+    return out
+
+
+def fetch_macro():
+    """
+    日圓用「美元兌台幣 ÷ 美元兌日圓」換算：Yahoo 的 JPYTWD=X 即時報價比期交所與其他來源低約 1%。
+    缺任何一邊就不給，頁面顯示暫無。
+    """
+    out = {q["symbol"]: q for q in fetch_many(MACRO)}
+    usd, yen = out.get("USDTWD=X"), safe(lambda: fetch_quote("JPY=X"), None)
+    if usd and yen:
+        price, prev = usd["price"] / yen["price"], usd["prev"] / yen["prev"]
+        out["JPYTWD=X"] = {**yen, "symbol": "JPYTWD=X", "price": price, "prev": prev,
+                           "change": price - prev, "pct": (price / prev - 1) * 100, "history": []}
     return out
 
 
@@ -503,7 +517,7 @@ def main():
     if not lookup:  # 這次沒更新成功就沿用舊檔，卡片上會標示資料時間
         lookup = {"total": safe(stocks.count_rows, 0)}
     page = render(tw[0], tw_stocks, us_idx, us_stocks,
-                  {q["symbol"]: q for q in fetch_many(MACRO)}, twse,
+                  fetch_macro(), twse,
                   safe(fetch_tw_news, []), safe(fetch_us_news, []), lookup["total"])
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         f.write(page)
