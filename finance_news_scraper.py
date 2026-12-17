@@ -50,7 +50,7 @@ SECTORS = {"半導體類指數": "半導體", "電子零組件類指數": "電�
 # 八卦、社會案件，以及報明牌、喊目標價、券商推薦類的標題都不放上頁面
 NEWS_BLOCK = re.compile(
     "婚外情|緋聞|外遇|性侵|性騷|情婦|醜聞|命案|自殺|輕生|殺害|裸照|"
-    "目標價|明牌|漲停|晨訊|晨報|投資建議|抄底|撿便宜|飆股|這檔|這\\d+檔|\\d+檔|高股息ETF|喊買|喊賣|下看|上看|血洗|殺紅眼|走私|遭竊|竊盜|逮捕|貼息|買進時機|進場時機|巴逆逆|反指標")
+    "目標價|明牌|漲停|晨訊|晨報|投資建議|抄底|撿便宜|飆股|這檔|這\\d+檔|\\d+檔|高股息ETF|喊買|喊賣|下看|上看|血洗|殺紅眼|走私|遭竊|竊盜|逮捕|貼息|買進時機|進場時機|巴逆逆|反指標|吃肉|點名.{0,4}族群|法人點名|買進理由|[兩二三四五六七八九十]檔")
 # 同一個主角一次只留一則，避免整排都是同一家公司
 NEWS_TOPICS = ["台積電", "黃仁勳|輝達", "川普", "鴻海", "聯發科", "Google", "特斯拉|馬斯克", "比特幣"]
 
@@ -61,6 +61,37 @@ def get_json(url, **params):
     r = requests.get(url, headers=HEADERS, params=params or None, timeout=20)
     r.raise_for_status()
     return r.json()
+
+
+def intraday_prev(symbol, day, tz):
+    """5 分線裡 day 之前最近一個交易日的 (日期, 最後一筆)，用來佐證前一日收盤"""
+    res = get_json(YAHOO + symbol, interval="5m", range="5d")["chart"]["result"][0]
+    last = None
+    for t, c in zip(res["timestamp"], res["indicators"]["quote"][0]["close"]):
+        d = datetime.fromtimestamp(t, tz).date()
+        if c is not None and d < day:
+            last = (d, c)
+    return last
+
+
+def stale_prev_fix(symbol, prev, bars, day, tz):
+    """
+    Yahoo 的 chartPreviousClose 有時整天停在更早一天的收盤。只有三項都成立才改用日線的前一日收盤，
+    否則原值不動，交給後面的核對擋下：
+    prev 正好等於日線更早一天的收盤；日線最後一根是報價當天；5 分線的前一交易日與日線同一天、收盤也相符。
+    """
+    if len(bars) < 3 or not bars[-2][1] or not bars[-3][1]:
+        return prev
+    known, older = bars[-2][1], bars[-3][1]
+    if abs(prev / older - 1) > 0.0001 or abs(prev - older) >= abs(prev - known):
+        return prev
+    dates = [datetime.fromtimestamp(t, tz).date() for t, _ in bars[-2:]]
+    seen = intraday_prev(symbol, day, tz) if dates[1] == day else None
+    if not seen or seen[0] != dates[0] or abs(seen[1] / known - 1) > 0.002 \
+            or abs(seen[1] - known) >= abs(seen[1] - older):
+        return prev
+    log.info("%s 前一日收盤改用 %s 的 %s（Yahoo 停在更早一天的 %s）", symbol, dates[0], known, prev)
+    return known
 
 
 def fetch_quote(symbol, name="", official=None):
@@ -78,7 +109,10 @@ def fetch_quote(symbol, name="", official=None):
         raise ValueError("缺少現價或前一日收盤")
 
     bars = list(zip(month["timestamp"], month["indicators"]["quote"][0]["close"]))
+    tz = TPE if symbol.endswith(".TW") or symbol == "^TWII" else NY
     traded = symbol.endswith(("=X", "=F"))  # 匯率/期貨的結算價與日線收盤定義不同，不互相比對
+    if not traded:
+        prev = stale_prev_fix(symbol, prev, bars, datetime.fromtimestamp(day["regularMarketTime"], tz).date(), tz)
     if not traded and len(bars) > 1:
         known = bars[-2][1]
         if known is None:
@@ -92,7 +126,6 @@ def fetch_quote(symbol, name="", official=None):
 
     period = day.get("currentTradingPeriod", {}).get("regular", {})
     now = datetime.now(timezone.utc).timestamp()
-    tz = TPE if symbol.endswith(".TW") or symbol == "^TWII" else NY
     return {
         "symbol": symbol, "name": name, "price": price, "prev": prev,
         "change": price - prev, "pct": (price / prev - 1) * 100,
