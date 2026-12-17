@@ -6,6 +6,7 @@
 """
 
 import html
+import json
 import logging
 import os
 import re
@@ -17,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+import rates
 import stocks
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
@@ -366,22 +368,78 @@ def highlights(tw, us_idx, us_stocks, macro):
     return out
 
 
-def macro_rows(m):
-    def row(k, name, value, note):
-        if k not in m:
-            return f'<li><b>{name}</b><span class="v">暫無</span></li>'
-        q = m[k]
-        return (f'<li><b>{name}</b><span class="v">{value(q["price"])}</span>'
-                f'<span class="p {cls(q["pct"])}">{pct(q["pct"])}</span><small>{note(q["price"])}</small></li>')
-    return "".join([
-        row("USDTWD=X", "美元", lambda p: f"{p:.2f}", lambda p: "1 美元換多少台幣"),
-        row("JPYTWD=X", "日圓", lambda p: f"{p:.4f}", lambda p: f"換 1 萬日圓約 {p * 10000:,.0f} 元台幣"),
-        row("AUDTWD=X", "澳幣", lambda p: f"{p:.2f}", lambda p: "1 澳幣換多少台幣"),
-        row("GC=F", "黃金", lambda p: f"{p:,.0f}", lambda p: "期貨價，每盎司美元"),
-        row("CL=F", "原油", lambda p: f"{p:.2f}", lambda p: "西德州期貨價，每桶美元"),
-        row("^VIX", "VIX 恐慌指數", lambda p: f"{p:.1f}", lambda p: "數字越高，代表市場預期波動越大"),
-    ])
+MACRO_ITEMS = [  # 網址代號, 報價代號, 名稱, 顯示格式, 說明
+    ("usd", "USDTWD=X", "美元", lambda p: f"{p:.2f}", lambda p: "1 美元換多少台幣"),
+    ("jpy", "JPYTWD=X", "日圓", lambda p: f"{p:.4f}", lambda p: f"換 1 萬日圓約 {p * 10000:,.0f} 元台幣"),
+    ("aud", "AUDTWD=X", "澳幣", lambda p: f"{p:.2f}", lambda p: "1 澳幣換多少台幣"),
+    ("gold", "GC=F", "黃金", lambda p: f"{p:,.0f}", lambda p: "期貨價，每盎司美元"),
+    ("oil", "CL=F", "原油", lambda p: f"{p:.2f}", lambda p: "西德州期貨價，每桶美元"),
+    ("vix", "^VIX", "VIX 恐慌指數", lambda p: f"{p:.1f}", lambda p: "數字越高，代表市場預期波動越大"),
+]
 
+
+def macro_rows(m, series):
+    out = ""
+    for key, sym, name, value, note in MACRO_ITEMS:
+        q = m.get(sym)
+        if not q:
+            out += f'<li><div class="cell"><b>{name}</b><span class="v">暫無</span></div></li>'
+            continue
+        body = (f'<b>{name}</b><span class="v">{value(q["price"])}</span>'
+                f'<span class="p {cls(q["pct"])}">{pct(q["pct"])}</span><small>{note(q["price"])}</small>')
+        out += (f'<li><button type="button" class="cell" data-m="{key}" aria-haspopup="dialog">{body}<em>看走勢</em></button></li>'
+                if sym in series else f'<li><div class="cell">{body}</div></li>')
+    return out
+
+
+def points(v):
+    """殖利率的變動用百分點，不用漲跌百分比，免得被誤會成獲利"""
+    v = round(v, 2)
+    return "和前次相同" if not v else f'{"▲" if v > 0 else "▼"} {abs(v):.2f} 個百分點'
+
+
+def md(n, monthly=False):
+    y, m, d = n // 10000, n // 100 % 100, n % 100
+    return f"{y}/{m} 月資料" if monthly else f"{m}/{d}"
+
+
+def bond_block(bonds):
+    if not bonds:
+        return ""
+    by = {b["k"]: b for b in bonds}
+    out = ""
+    if "us" in by:
+        s = by["us"]["s"]
+        ten = s["10 年"]
+        now, step = ten["v"][-1], ten["v"][-1] - ten["v"][-2]
+        rows = "".join(f'<li><b>{t}</b><span class="v">{x["v"][-1]:.2f}%</span>'
+                       f'<span class="{cls(round(x["v"][-1] - x["v"][-2], 2))}">{points(x["v"][-1] - x["v"][-2])}</span></li>'
+                       for t, x in s.items() if t != "10 年")
+        out += f'''<button type="button" class="us10" data-m="us" aria-haspopup="dialog"><span class="lead"><b>美國 10 年期</b><small>{md(ten["d"][-1])} 收盤</small></span>
+<span class="v">{now:.2f}%</span><span class="p {cls(round(step, 2))}">{points(step)}</span>
+<span class="say">美國政府現在借錢 10 年，每年大約要付 {now:.2f}% 的利息。全球的房貸、公司借款和債券價格，常拿它當基準。</span><em>看走勢</em></button>
+<ul class="tenors">{rows}</ul>'''
+    rest = [b for b in bonds if b["k"] != "us"]
+    if rest:
+        top = max(b["s"]["10 年"]["v"][-1] for b in rest)
+        rows = ""
+        for b in sorted(rest, key=lambda b: (b["k"] != "tw", -b["s"]["10 年"]["v"][-1])):
+            x = b["s"]["10 年"]
+            rows += (f'<li><button type="button" data-m="{b["k"]}" aria-haspopup="dialog"><b>{b["n"]}<small>{md(x["d"][-1], b["m"])}</small></b>'
+                     f'<span class="track"><i style="width:{max(x["v"][-1], 0) / top * 100:.1f}%"></i></span><span class="n">{x["v"][-1]:.2f}%</span></button></li>')
+        out += f'<h3>其他國家的 10 年期公債</h3><ul class="nations">{rows}</ul>'
+    return (f'<section class="band bonds" id="bonds"><h2>各國公債殖利率</h2><p class="note">可以想成各國政府借錢的年利率，點一下看走勢</p>{out}</section>')
+
+
+def detail_data(macro, series, bonds):
+    """給走勢視窗用的資料，直接內嵌在頁面裡"""
+    items = []
+    for key, sym, name, _, _ in MACRO_ITEMS:
+        if sym in series:
+            items.append({"k": key, "n": name, "g": round(macro[sym]["pct"], 2), "s": rates.pack(series[sym])})
+    usd = macro.get("USDTWD=X")
+    data = {"usd": usd and round(usd["price"], 4), "macro": items, "bonds": bonds}
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
 
 def stock_block(title, stocks, note, show_price):
     if not stocks:
@@ -441,7 +499,12 @@ def search_block(n):
 <p class="quick" id="quick"></p><div id="card" aria-live="polite"></div></section>''', f"<script>{js}</script>"
 
 
-def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_stocks=0):
+SHEET = '''<dialog id="sheet" aria-labelledby="st"><div class="in"><header><h2 id="st"></h2><button type="button" id="sx" aria-label="關閉">關閉</button></header>
+<div id="sb"></div></div></dialog>'''
+
+
+def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_stocks=0, series=None, bonds=None):
+    series, bonds = series or {}, bonds or []
     now = datetime.now(TPE)
     hi = "".join(f'<li class="{c}"><h3>{t}</h3><p>{b}</p></li>' for t, b, c in highlights(tw, us_idx, us_stocks, macro))
     idx = "".join(f'<li><b>{q["name"]}</b><span class="v">{q["price"]:,.0f}</span><span class="p {cls(q["pct"])}">{pct(q["pct"])}</span></li>' for q in us_idx)
@@ -453,6 +516,8 @@ def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_st
     preview = ('<meta name="claude:search" content="台股與美股每日行情頁：加權指數走勢、三個白話重點、財經新聞、類股冷熱、匯率與商品。深藍配金色的一頁式財經網站。">'
                if PREVIEW else "")
     find, find_js = search_block(n_stocks)
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "sheet.js"), encoding="utf-8") as f:
+        sheet_js = f.read()
     flag = '<p class="flag">改版預覽，尚未上線。數字為產生當下的真實資料，不會自動更新。</p>' if PREVIEW else ""
     css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "style.css"), encoding="utf-8").read()
     return f'''<!DOCTYPE html>
@@ -482,12 +547,13 @@ def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_st
 {sector_block(twse)}
 <section class="band us"><h2>美股四大指數</h2><p class="note">{us_stamp}</p><ul class="cells">{idx or "<li>暫無資料</li>"}</ul></section>
 <section class="band"><h2>大家熟悉的公司</h2><div class="two">{stock_block("台股", tw_stocks, stamp(tw), False)}{stock_block("美股", us_stocks, us_stamp, True)}</div></section>
-<section class="band macro"><h2>匯率與商品</h2><p class="note">漲跌幅為與前一日相比</p><ul class="cells">{macro_rows(macro)}</ul></section>
+{bond_block(bonds)}
+<section class="band macro" id="macro"><h2>匯率與商品</h2><p class="note">漲跌幅為與前一日相比，點一下看走勢和換算</p><ul class="cells">{macro_rows(macro, series)}</ul></section>
 </main>
 <footer class="band"><p class="fname">錢線白話文</p>
 <p>想看保險和理財觀念怎麼拆解，到 Instagram 找 <a href="https://instagram.com/wu_wealth_lab" target="_blank" rel="noopener">@wu_wealth_lab</a>。</p>
 <p class="fine">頁面產生時間：{now:%Y/%m/%d %H:%M}（台灣時間）。平日自動更新，實際時間可能延後，請以各區塊標示為準。紅色代表上漲，綠色代表下跌。<br>
-資料來源：臺灣證券交易所、證券櫃檯買賣中心、Nasdaq、Yahoo Finance；新聞來源：Yahoo 股市、鉅亨網。<br>
+資料來源：臺灣證券交易所、各國財政部與央行、證券櫃檯買賣中心、Nasdaq、Yahoo Finance；新聞來源：Yahoo 股市、鉅亨網。<br>
 本站僅整理公開市場資訊，不構成投資建議，也不推薦任何個股或商品。</p></footer>
 <script>{{
 const c=document.getElementById('chart'),pl=c.querySelector('.plot'),cu=c.querySelector('.cur'),o=c.querySelector('output');
@@ -499,7 +565,9 @@ pl.addEventListener('pointermove',e=>{{const r=pl.getBoundingClientRect();show(M
 pl.addEventListener('pointerdown',e=>{{const r=pl.getBoundingClientRect();show(Math.round((e.clientX-r.left)/r.width*(p.length-1)))}});
 pl.addEventListener('pointerleave',hide);c.addEventListener('blur',hide);
 c.addEventListener('keydown',e=>{{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){{e.preventDefault();show(k+(e.key==='ArrowLeft'?-1:1))}}}});
-}}</script>{find_js}</body></html>
+}}</script>{find_js}
+{SHEET}
+<script type="application/json" id="mdata">{detail_data(macro, series, bonds)}</script><script>{sheet_js}</script></body></html>
 '''
 
 
@@ -516,9 +584,11 @@ def main():
     lookup = safe(stocks.build, None)
     if not lookup:  # 這次沒更新成功就沿用舊檔，卡片上會標示資料時間
         lookup = {"total": safe(stocks.count_rows, 0)}
+    macro = fetch_macro()
     page = render(tw[0], tw_stocks, us_idx, us_stocks,
-                  fetch_macro(), twse,
-                  safe(fetch_tw_news, []), safe(fetch_us_news, []), lookup["total"])
+                  macro, twse,
+                  safe(fetch_tw_news, []), safe(fetch_us_news, []), lookup["total"],
+                  safe(lambda: rates.macro_series(macro), {}), safe(lambda: rates.load_bonds(OUTPUT_PATH), []))
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         f.write(page)
     log.info("已更新 %s", OUTPUT_PATH)
