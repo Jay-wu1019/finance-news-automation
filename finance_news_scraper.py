@@ -98,7 +98,8 @@ def fetch_quote(symbol, name="", official=None):
     """
     前一日收盤一律取 range=1d 的 chartPreviousClose。
     舊寫法拿「5 日序列倒數第二筆」，Yahoo 偶爾漏掉一天就會比到前兩天，漲跌幅整個錯掉。
-    official 是證交所的 (日期, 前一日收盤)，日期相符時優先採用：Yahoo 清晨換日延遲時，前一日收盤會停在更早一天。
+    official 是證交所的 (日期, 前一日收盤, 當日收盤)，優先採用：Yahoo 的前一日收盤有時會停在更早幾天。
+    報價比證交所新時，要日線的前一根正好是證交所那一天、收盤也相符，才拿證交所收盤當前一日收盤。
     """
     day = get_json(YAHOO + symbol, interval="1d", range="1d")["chart"]["result"][0]["meta"]
     month = get_json(YAHOO + symbol, interval="1d", range="1mo")["chart"]["result"][0]
@@ -110,6 +111,11 @@ def fetch_quote(symbol, name="", official=None):
 
     bars = list(zip(month["timestamp"], month["indicators"]["quote"][0]["close"]))
     tz = TPE if symbol.endswith(".TW") or symbol == "^TWII" else NY
+    if official and len(bars) > 1 and bars[-2][1]:
+        day_before, today = (datetime.fromtimestamp(t, tz).date() for t, _ in bars[-2:])
+        quoted = datetime.fromtimestamp(day["regularMarketTime"], tz).date()
+        if today == quoted and day_before == official[0] and abs(bars[-2][1] / official[2] - 1) < 0.002:
+            prev = official[2]
     traded = symbol.endswith(("=X", "=F"))  # 匯率/期貨的結算價與日線收盤定義不同，不互相比對
     if not traded:
         prev = stale_prev_fix(symbol, prev, bars, datetime.fromtimestamp(day["regularMarketTime"], tz).date(), tz)
@@ -172,7 +178,7 @@ def fetch_twse():
             if r["指數"] == "發行量加權股價指數":
                 close = official["^TWII"] = float(r["收盤指數"].replace(",", ""))
                 points = abs(float(r["漲跌點數"].replace(",", "")))
-                tw_prev = (day, round(close + (points if r["漲跌"] == "-" else -points), 2))
+                tw_prev = (day, round(close + (points if r["漲跌"] == "-" else -points), 2), close)
             elif r["指數"] in SECTORS:
                 pct = abs(float(r["漲跌百分比"]))
                 sectors.append((SECTORS[r["指數"]], -pct if r["漲跌"] == "-" else pct))
