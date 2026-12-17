@@ -52,35 +52,52 @@ table{width:100%;border-collapse:collapse}th,td{padding:9px 0;border-bottom:1px 
 footer{background:var(--navy);color:var(--paper)}.fname{font-size:26px}.fine{font-size:13px;color:#b9c3d1;margin-top:16px;max-width:60em}
 @media(max-width:700px){.hero{grid-template-columns:1fr}.cells{grid-template-columns:1fr 1fr!important;gap:0 22px}.cells .v{font-size:25px}.cells li{grid-template-columns:1fr}.cells .p{text-align:left}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.find{background:#fff;padding-block:clamp(28px,4vw,46px)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.box{position:relative;margin-top:16px;max-width:640px}
+#q{width:100%;height:56px;font:inherit;font-size:18px;color:var(--ink);background:var(--paper);border:2px solid var(--navy);border-radius:10px;padding:0 16px}#q:focus{outline:3px solid var(--gold);outline-offset:1px}#q::placeholder{color:var(--mute);opacity:1}
+#hits{position:absolute;z-index:5;left:0;right:0;top:62px;background:#fff;border:1px solid var(--rule);border-radius:10px;box-shadow:0 12px 30px #0b1f3a33;max-height:372px;overflow:auto}
+#hits li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:46px;padding:7px 16px;cursor:pointer;border-top:1px solid var(--rule)}#hits li:first-child{border:0}#hits li:hover,#hits [aria-selected=true]{background:var(--paper)}#hits .none{cursor:default;color:var(--mute)}
+#hits b{font-weight:700;line-height:1.35}#hits b small{display:block;font-weight:400}
+.quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.quick button{font:inherit;color:var(--ink);background:none;border:1px solid var(--mute);border-radius:22px;min-height:44px;padding:0 17px;cursor:pointer}.quick button:hover{background:var(--paper)}.quick button:focus-visible{outline:3px solid var(--gold)}
+#card article{margin-top:22px;border-top:2px solid var(--navy);padding-top:18px}#card h3{font-size:27px}#card h3 small{font-family:'Noto Sans TC',sans-serif;margin-left:10px;display:inline-block}
+.big{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 16px;margin-top:6px}.big strong{font:400 clamp(44px,7vw,60px)/1.15 Huninn,'Noto Sans TC',sans-serif}.big span{font-size:22px;font-weight:700}
+.say{margin-top:12px;font-size:17px;max-width:42em}.tip{margin-top:10px;background:var(--paper);border-radius:8px;padding:12px 16px;max-width:46em}
+#card dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:16px 28px;margin:20px 0 6px}#card dd{font:400 25px/1.3 Huninn,'Noto Sans TC',sans-serif}#card dl small{display:block;line-height:1.5}
+.more{display:inline-block;padding:11px 0;font-weight:700}
 </style></head><body>
 <header class="band">
 <h1>錢線白話文</h1><p class="tag">每日市場，用聽得懂的話拆解給你看</p>
 <p class="by">by <a href="https://instagram.com/wu_wealth_lab" target="_blank" rel="noopener">wu_wealth_lab</a></p>
-<div class="hero"><div class="now"><p>台股加權指數<small>12/17 盤中 12:51</small></p>
-<strong>38,295</strong><p class="up">▲ 3.87%<span>+1,428 點</span></p></div>
-<figure class="chart" id="chart" data-p="11/17,40092.11,33.63;11/18,40194.91,32.04;11/19,38426.89,59.49;11/20,36033.29,96.67;11/23,36811.89,84.57;11/24,40122.35,33.16;11/25,38195.43,63.09;11/26,39151.81,48.24;11/27,39308.08,45.81;11/30,41119.55,17.68;12/1,41540.04,11.15;12/2,41252.01,15.62;12/3,42043.09,3.33;12/4,40963.46,20.10;12/7,38886.28,52.36;12/8,38976.81,50.95;12/9,38633.29,56.29;12/10,38880.12,52.45;12/11,36814.39,84.54;12/14,37028.17,81.22;12/15,36102.06,95.60;12/16,36866.52,83.73;12/17,38294.52,61.55" tabindex="0" aria-label="加權指數近一個月走勢，最高 42,043，最低 36,033，目前 38,295">
+<div class="hero"><div class="now"><p>台股加權指數<small>12/17 盤中 12:58</small></p>
+<strong>38,230</strong><p class="up">▲ 3.70%<span>+1,363 點</span></p></div>
+<figure class="chart" id="chart" data-p="11/17,40092.11,33.63;11/18,40194.91,32.04;11/19,38426.89,59.49;11/20,36033.29,96.67;11/23,36811.89,84.57;11/24,40122.35,33.16;11/25,38195.43,63.09;11/26,39151.81,48.24;11/27,39308.08,45.81;11/30,41119.55,17.68;12/1,41540.04,11.15;12/2,41252.01,15.62;12/3,42043.09,3.33;12/4,40963.46,20.10;12/7,38886.28,52.36;12/8,38976.81,50.95;12/9,38633.29,56.29;12/10,38880.12,52.45;12/11,36814.39,84.54;12/14,37028.17,81.22;12/15,36102.06,95.60;12/16,36866.52,83.73;12/17,38229.50,62.56" tabindex="0" aria-label="加權指數近一個月走勢，最高 42,043，最低 36,033，目前 38,230">
 <span class="mk hi c" style="left:54.5%">42,043</span><div class="plot"><svg viewBox="0 0 1000 300" preserveAspectRatio="none" aria-hidden="true">
-<polygon points="0,300 0.0,100.9 45.5,96.1 90.9,178.5 136.4,290.0 181.8,253.7 227.3,99.5 272.7,189.3 318.2,144.7 363.6,137.4 409.1,53.0 454.5,33.4 500.0,46.9 545.5,10.0 590.9,60.3 636.4,157.1 681.8,152.9 727.3,168.9 772.7,157.4 818.2,253.6 863.6,243.6 909.1,286.8 954.5,251.2 1000.0,184.6 1000,300"/><polyline points="0.0,100.9 45.5,96.1 90.9,178.5 136.4,290.0 181.8,253.7 227.3,99.5 272.7,189.3 318.2,144.7 363.6,137.4 409.1,53.0 454.5,33.4 500.0,46.9 545.5,10.0 590.9,60.3 636.4,157.1 681.8,152.9 727.3,168.9 772.7,157.4 818.2,253.6 863.6,243.6 909.1,286.8 954.5,251.2 1000.0,184.6"/></svg>
-<i class="dot" style="left:100%;top:61.55%"></i><i class="cur" hidden></i><output hidden></output></div><span class="mk lo l" style="left:13.6%">36,033</span>
+<polygon points="0,300 0.0,100.9 45.5,96.1 90.9,178.5 136.4,290.0 181.8,253.7 227.3,99.5 272.7,189.3 318.2,144.7 363.6,137.4 409.1,53.0 454.5,33.4 500.0,46.9 545.5,10.0 590.9,60.3 636.4,157.1 681.8,152.9 727.3,168.9 772.7,157.4 818.2,253.6 863.6,243.6 909.1,286.8 954.5,251.2 1000.0,187.7 1000,300"/><polyline points="0.0,100.9 45.5,96.1 90.9,178.5 136.4,290.0 181.8,253.7 227.3,99.5 272.7,189.3 318.2,144.7 363.6,137.4 409.1,53.0 454.5,33.4 500.0,46.9 545.5,10.0 590.9,60.3 636.4,157.1 681.8,152.9 727.3,168.9 772.7,157.4 818.2,253.6 863.6,243.6 909.1,286.8 954.5,251.2 1000.0,187.7"/></svg>
+<i class="dot" style="left:100%;top:62.56%"></i><i class="cur" hidden></i><output hidden></output></div><span class="mk lo l" style="left:13.6%">36,033</span>
 <figcaption><span>11/17</span><span>近一個月走勢</span><span>12/17</span></figcaption></figure></div></header>
 <main>
-<section class="band three"><h2>今天先看這三件事</h2><ol><li class="up"><h3>台股目前漲 3.87%</h3><p>如果有 10 萬元完全跟著大盤走，到現在帳面大約多 3,873 元。</p></li><li class="up"><h3>美股主要指數全漲</h3><p>變動最大的是費城半導體，漲 5.99%。大型股裡台積電 ADR波動最大，漲 5.04%。</p></li><li class="flat"><h3>換 1,000 美元要 33,057 元</h3><p>比前一日少付 16 元，台幣變升了一點。銀行實際牌告價會再加上買賣價差。</p></li></ol></section>
+<section class="band find" id="find"><h2>查一檔股票</h2>
+<p class="note">台股、美股和 ETF 共約 5,300 檔，輸入代號或名稱</p>
+<div class="box"><label for="q" class="sr">股票代號或名稱</label>
+<input id="q" type="search" placeholder="例如 2330、台積電、NVDA、蘋果" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
+<ul id="hits" role="listbox" hidden></ul></div>
+<p class="quick" id="quick"></p><div id="card" aria-live="polite"></div></section>
+<section class="band three"><h2>今天先看這三件事</h2><ol><li class="up"><h3>台股目前漲 3.70%</h3><p>如果有 10 萬元完全跟著大盤走，到現在帳面大約多 3,697 元。</p></li><li class="up"><h3>美股主要指數全漲</h3><p>變動最大的是費城半導體，漲 5.99%。大型股裡台積電 ADR波動最大，漲 5.04%。</p></li><li class="flat"><h3>換 1,000 美元要 33,054 元</h3><p>比前一日少付 19 元，台幣變升了一點。銀行實際牌告價會再加上買賣價差。</p></li></ol></section>
 <section class="band news"><h2>值得點開的新聞</h2><div class="two"><div><h3>台股</h3><ul><li><a href="https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1v%E8%BD%89%E6%9A%B4%E6%BC%B2764%E9%BB%9E-%E4%BB%96%E8%A3%9C%E7%A9%BA-%E5%8F%8D%E6%89%8B%E5%81%9A%E5%A4%9A%E5%8F%B0%E6%8C%87%E6%9C%9F-%E8%B3%BA%E9%80%BE19%E8%90%AC-%E6%9B%9D36000%E9%BB%9E%E5%81%9C%E6%90%8D%E7%B7%9A-045600931.html" target="_blank" rel="noopener">台股V轉暴漲764點！他補空「反手做多台指期」賺逾19萬　曝36000點停損線</a><small>Yahoo 股市，12/17 12:56</small></li><li><a href="https://tw.stock.yahoo.com/news/%E9%8B%92%E7%87%A6%E6%99%B6%E7%AE%97%E5%B8%AB-%E6%98%8E%E5%B9%B4%E6%8F%9B%E9%A6%AC%E6%96%AF%E5%85%8B%E7%95%B6%E9%81%93-%E9%99%B3%E6%A6%AE%E8%8F%AF%E9%BB%9E%E5%90%8D%E5%95%9F%E7%A2%81-%E7%A2%A9%E7%A6%BE%E6%90%B660%E5%85%86%E5%95%86%E6%A9%9F-%E5%B0%8F%E5%AD%9F%E8%80%81%E5%B8%AB%E6%8A%BD-045500068.html" target="_blank" rel="noopener">《鋒燦晶算師》明年換馬斯克當道？陳榮華點名啟碁、碩禾搶60兆商機！小孟老師抽「這張牌」：台股5萬點來不來！</a><small>Yahoo 股市，12/17 12:55</small></li><li><a href="https://tw.news.yahoo.com/%E7%9C%8B%E5%A5%BD%E5%8F%B0%E8%82%A1%E8%A1%9D6%E8%90%AC%E9%BB%9E-%E4%BB%96%E8%B1%AA%E8%B3%AD-1%E8%90%AC%E4%BB%BD%E9%9B%9E%E6%8E%92-%E7%8F%8D%E5%A5%B6-%E6%88%91%E6%98%AF%E9%A0%90%E8%A8%80%E5%AE%B6-045121110.html" target="_blank" rel="noopener">看好台股衝6萬點！他豪賭「1萬份雞排＋珍奶」：我是預言家</a><small>Yahoo 股市，12/17 12:51</small></li><li><a href="https://tw.stock.yahoo.com/news/%E5%8F%B0%E8%82%A1%E8%B7%8C%E5%8B%A2%E4%BD%95%E6%99%82%E6%AD%A2%E8%A1%80-%E4%BB%96%E6%8E%A8%E4%BC%B0-%E9%80%99%E5%83%B9%E4%BD%8D-%E6%9C%89%E6%9C%9B%E7%AF%89%E5%BA%95-%E6%9B%9D5%E5%A4%A7%E8%B3%87%E9%87%91%E6%88%90%E6%95%91%E6%8F%B4%E9%97%9C%E9%8D%B5-043400703.html" target="_blank" rel="noopener">台股跌勢何時止血？他推估「這價位」有望築底　曝5大資金成救援關鍵</a><small>Yahoo 股市，12/17 12:34</small></li></ul></div><div><h3>美股</h3><ul><li><a href="https://news.cnyes.com/news/id/6696049" target="_blank" rel="noopener">這些硬體股在「AI末日情境」下或是最安全投資選擇</a><small>鉅亨網，12/17 13:00</small></li><li><a href="https://news.cnyes.com/news/id/6696467" target="_blank" rel="noopener">馬斯克火速否認SpaceX攜手博通開發AI晶片！博通夜盤漲幅收斂</a><small>鉅亨網，12/17 12:40</small></li><li><a href="https://news.cnyes.com/news/id/6696189" target="_blank" rel="noopener">AI在改變工作還是取代人？美國勞工部開始追蹤</a><small>鉅亨網，12/17 12:30</small></li><li><a href="https://news.cnyes.com/news/id/6696192" target="_blank" rel="noopener">AI圈風向驟變！曾萬眾搶投的OpenAI  最新一輪200億美元融資竟陷募資困境</a><small>鉅亨網，12/17 12:10</small></li></ul></div></div></section>
 <section class="band sectors"><h2>電子零組件最強，航運最弱</h2><p class="note">證交所類股指數，12/16 收盤</p><ul><li><b>電子零組件</b><span class="track both"><i class="up" style="width:50.0%"></i></span><span class="p up">▲ 4.79%</span></li><li><b>電腦週邊</b><span class="track both"><i class="up" style="width:47.1%"></i></span><span class="p up">▲ 4.51%</span></li><li><b>塑膠</b><span class="track both"><i class="up" style="width:39.8%"></i></span><span class="p up">▲ 3.81%</span></li><li><b>半導體</b><span class="track both"><i class="up" style="width:20.1%"></i></span><span class="p up">▲ 1.93%</span></li><li><b>生技醫療</b><span class="track both"><i class="up" style="width:9.7%"></i></span><span class="p up">▲ 0.93%</span></li><li><b>鋼鐵</b><span class="track both"><i class="up" style="width:3.1%"></i></span><span class="p up">▲ 0.30%</span></li><li><b>金融保險</b><span class="track both"><i class="up" style="width:3.1%"></i></span><span class="p up">▲ 0.30%</span></li><li><b>建材營造</b><span class="track both"><i class="down" style="width:2.5%"></i></span><span class="p down">▼ 0.24%</span></li><li><b>觀光餐旅</b><span class="track both"><i class="down" style="width:5.5%"></i></span><span class="p down">▼ 0.53%</span></li><li><b>油電燃氣</b><span class="track both"><i class="down" style="width:6.4%"></i></span><span class="p down">▼ 0.61%</span></li><li><b>食品</b><span class="track both"><i class="down" style="width:8.8%"></i></span><span class="p down">▼ 0.84%</span></li><li><b>航運</b><span class="track both"><i class="down" style="width:10.4%"></i></span><span class="p down">▼ 1.00%</span></li></ul></section>
 <section class="band us"><h2>美股四大指數</h2><p class="note">美東時間 12/16 收盤</p><ul class="cells"><li><b>道瓊工業</b><span class="v">47,916</span><span class="p up">▲ 0.43%</span></li><li><b>標普 500</b><span class="v">6,974</span><span class="p up">▲ 1.17%</span></li><li><b>那斯達克</b><span class="v">23,448</span><span class="p up">▲ 1.48%</span></li><li><b>費城半導體</b><span class="v">9,370</span><span class="p up">▲ 5.99%</span></li></ul></section>
-<section class="band"><h2>大家熟悉的公司</h2><div class="two"><div class="stocks"><h3>台股</h3><p class="note">12/17 盤中 12:51，9 檔漲、1 檔跌</p>
+<section class="band"><h2>大家熟悉的公司</h2><div class="two"><div class="stocks"><h3>台股</h3><p class="note">12/17 盤中 12:58，9 檔漲、1 檔跌</p>
 <dl><div><dt>漲最多</dt><dd>台達電 <span class="up">▲ 6.59%</span></dd></div>
-<div><dt>跌最多</dt><dd>中信金 <span class="down">▼ 2.01%</span></dd></div></dl>
-<details><summary>看全部 10 檔</summary><table><thead><tr><th>公司</th><th>漲跌幅</th></tr></thead><tbody><tr><th scope="row">台達電<small>2308</small></th><td class="up">▲ 6.59%</td></tr><tr><th scope="row">大立光<small>3008</small></th><td class="up">▲ 6.42%</td></tr><tr><th scope="row">台塑<small>1301</small></th><td class="up">▲ 6.09%</td></tr><tr><th scope="row">長榮<small>2603</small></th><td class="up">▲ 3.90%</td></tr><tr><th scope="row">廣達<small>2382</small></th><td class="up">▲ 3.79%</td></tr><tr><th scope="row">台積電<small>2330</small></th><td class="up">▲ 3.47%</td></tr><tr><th scope="row">聯發科<small>2454</small></th><td class="up">▲ 3.42%</td></tr><tr><th scope="row">國泰金<small>2882</small></th><td class="up">▲ 3.19%</td></tr><tr><th scope="row">鴻海<small>2317</small></th><td class="up">▲ 2.36%</td></tr><tr><th scope="row">中信金<small>2891</small></th><td class="down">▼ 2.01%</td></tr></tbody></table></details></div><div class="stocks"><h3>美股</h3><p class="note">美東時間 12/16 收盤，7 檔漲、3 檔跌</p>
+<div><dt>跌最多</dt><dd>中信金 <span class="down">▼ 0.73%</span></dd></div></dl>
+<details><summary>看全部 10 檔</summary><table><thead><tr><th>公司</th><th>漲跌幅</th></tr></thead><tbody><tr><th scope="row">台達電<small>2308</small></th><td class="up">▲ 6.59%</td></tr><tr><th scope="row">大立光<small>3008</small></th><td class="up">▲ 6.17%</td></tr><tr><th scope="row">台塑<small>1301</small></th><td class="up">▲ 5.90%</td></tr><tr><th scope="row">長榮<small>2603</small></th><td class="up">▲ 3.90%</td></tr><tr><th scope="row">廣達<small>2382</small></th><td class="up">▲ 3.79%</td></tr><tr><th scope="row">國泰金<small>2882</small></th><td class="up">▲ 3.41%</td></tr><tr><th scope="row">台積電<small>2330</small></th><td class="up">▲ 3.22%</td></tr><tr><th scope="row">聯發科<small>2454</small></th><td class="up">▲ 2.85%</td></tr><tr><th scope="row">鴻海<small>2317</small></th><td class="up">▲ 2.12%</td></tr><tr><th scope="row">中信金<small>2891</small></th><td class="down">▼ 0.73%</td></tr></tbody></table></details></div><div class="stocks"><h3>美股</h3><p class="note">美東時間 12/16 收盤，7 檔漲、3 檔跌</p>
 <dl><div><dt>漲最多</dt><dd>台積電 ADR <span class="up">▲ 5.04%</span></dd></div>
 <div><dt>跌最多</dt><dd>特斯拉 <span class="down">▼ 0.72%</span></dd></div></dl>
 <details><summary>看全部 10 檔</summary><table><thead><tr><th>公司</th><th>股價（美元）</th><th>漲跌幅</th></tr></thead><tbody><tr><th scope="row">台積電 ADR<small>TSM</small></th><td>333.40</td><td class="up">▲ 5.04%</td></tr><tr><th scope="row">英特爾<small>INTC</small></th><td>53.65</td><td class="up">▲ 4.54%</td></tr><tr><th scope="row">輝達<small>NVDA</small></th><td>123.28</td><td class="up">▲ 3.41%</td></tr><tr><th scope="row">Meta<small>META</small></th><td>677.91</td><td class="up">▲ 3.07%</td></tr><tr><th scope="row">網飛<small>NFLX</small></th><td>59.60</td><td class="up">▲ 1.76%</td></tr><tr><th scope="row">Alphabet<small>GOOGL</small></th><td>266.00</td><td class="up">▲ 1.31%</td></tr><tr><th scope="row">微軟<small>MSFT</small></th><td>422.29</td><td class="up">▲ 0.00%</td></tr><tr><th scope="row">亞馬遜<small>AMZN</small></th><td>250.29</td><td class="down">▼ 0.23%</td></tr><tr><th scope="row">蘋果<small>AAPL</small></th><td>326.57</td><td class="down">▼ 0.34%</td></tr><tr><th scope="row">特斯拉<small>TSLA</small></th><td>363.56</td><td class="down">▼ 0.72%</td></tr></tbody></table></details></div></div></section>
-<section class="band macro"><h2>匯率與商品</h2><p class="note">漲跌幅為與前一日相比</p><ul class="cells"><li><b>美元</b><span class="v">33.06</span><span class="p down">▼ 0.05%</span><small>1 美元換多少台幣</small></li><li><b>日圓</b><span class="v">0.2017</span><span class="p flat">— 0.00%</span><small>換 1 萬日圓約 2,017 元台幣</small></li><li><b>澳幣</b><span class="v">21.14</span><span class="p up">▲ 0.13%</span><small>1 澳幣換多少台幣</small></li><li><b>黃金</b><span class="v">3,698</span><span class="p up">▲ 1.63%</span><small>期貨價，每盎司美元</small></li><li><b>原油</b><span class="v">79.91</span><span class="p up">▲ 2.00%</span><small>西德州期貨價，每桶美元</small></li><li><b>VIX 恐慌指數</b><span class="v">23.8</span><span class="p down">▼ 6.42%</span><small>數字越高，代表市場預期波動越大</small></li></ul></section>
+<section class="band macro"><h2>匯率與商品</h2><p class="note">漲跌幅為與前一日相比</p><ul class="cells"><li><b>美元</b><span class="v">33.05</span><span class="p down">▼ 0.06%</span><small>1 美元換多少台幣</small></li><li><b>日圓</b><span class="v">0.2017</span><span class="p flat">— 0.00%</span><small>換 1 萬日圓約 2,017 元台幣</small></li><li><b>澳幣</b><span class="v">21.14</span><span class="p up">▲ 0.11%</span><small>1 澳幣換多少台幣</small></li><li><b>黃金</b><span class="v">3,696</span><span class="p up">▲ 1.57%</span><small>期貨價，每盎司美元</small></li><li><b>原油</b><span class="v">79.94</span><span class="p up">▲ 2.04%</span><small>西德州期貨價，每桶美元</small></li><li><b>VIX 恐慌指數</b><span class="v">23.8</span><span class="p down">▼ 6.42%</span><small>數字越高，代表市場預期波動越大</small></li></ul></section>
 </main>
 <footer class="band"><p class="fname">錢線白話文</p>
 <p>想看保險和理財觀念怎麼拆解，到 Instagram 找 <a href="https://instagram.com/wu_wealth_lab" target="_blank" rel="noopener">@wu_wealth_lab</a>。</p>
-<p class="fine">頁面產生時間：2026/12/17 13:11（台灣時間）。平日自動更新，實際時間可能延後，請以各區塊標示為準。紅色代表上漲，綠色代表下跌。<br>
-資料來源：臺灣證券交易所、Yahoo Finance；新聞來源：Yahoo 股市、鉅亨網。<br>
+<p class="fine">頁面產生時間：2026/12/17 13:20（台灣時間）。平日自動更新，實際時間可能延後，請以各區塊標示為準。紅色代表上漲，綠色代表下跌。<br>
+資料來源：臺灣證券交易所、證券櫃檯買賣中心、Nasdaq、Yahoo Finance；新聞來源：Yahoo 股市、鉅亨網。<br>
 本站僅整理公開市場資訊，不構成投資建議，也不推薦任何個股或商品。</p></footer>
 <script>{
 const c=document.getElementById('chart'),pl=c.querySelector('.plot'),cu=c.querySelector('.cur'),o=c.querySelector('output');
@@ -92,4 +109,58 @@ pl.addEventListener('pointermove',e=>{const r=pl.getBoundingClientRect();show(Ma
 pl.addEventListener('pointerdown',e=>{const r=pl.getBoundingClientRect();show(Math.round((e.clientX-r.left)/r.width*(p.length-1)))});
 pl.addEventListener('pointerleave',hide);c.addEventListener('blur',hide);
 c.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();show(k+(e.key==='ArrowLeft'?-1:1))}});
-}</script></body></html>
+}</script><script>{
+const $=id=>document.getElementById(id),q=$('q'),hits=$('hits'),card=$('card'),quick=$('quick');
+let db=null,wait=null,found=[],on=-1;
+const norm=s=>String(s||'').toUpperCase().replace(/臺/g,'台').replace(/[\s.,\-／/’'＊*]/g,'');
+const load=()=>wait||(wait=fetch('data/stocks.json').then(r=>{if(!r.ok)throw r.status;return r.json()}).then(d=>{
+  d.rows.forEach(r=>{r.K=norm(r.c);r.N=norm(r.n);r.Z=norm(r.z);r.W=(r.n+' '+(r.z||'').replace(/、/g,' ')).split(/\s+/).map(norm)});db=d;return d}).catch(e=>{wait=null;throw e}));
+const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const dir=g=>g>0?'up':g<0?'down':'flat';
+const pct=g=>(g>0?'▲ ':g<0?'▼ ':'— ')+Math.abs(g).toFixed(2)+'%';
+const isTW=r=>r.m==='上市'||r.m==='上櫃';
+const money=v=>v.toLocaleString('en-US',{maximumFractionDigits:0});
+const price=v=>v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:Math.abs(v)<1?4:2});
+const label=r=>r.z?r.z.split('、')[0]:r.n;
+const score=(r,k)=>r.K===k?0:r.Z===k||r.N===k?1:r.K.startsWith(k)?2:r.N.startsWith(k)||r.Z.startsWith(k)?3:(/^[A-Z0-9]+$/.test(k)&&!/^\d/.test(k)?r.W.some(w=>w.startsWith(k)):r.Z.includes(k)||r.N.includes(k))?4:9;
+const search=t=>{const k=norm(t);if(!k)return[];return db.rows.map((r,i)=>[score(r,k),i,r]).filter(x=>x[0]<9).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).slice(0,8).map(x=>x[2])};
+const close=()=>{hits.hidden=true;on=-1;q.setAttribute('aria-expanded','false');q.removeAttribute('aria-activedescendant')};
+const mark=i=>{on=i;[...hits.children].forEach((e,j)=>e.setAttribute('aria-selected',j===i));if(i>=0){q.setAttribute('aria-activedescendant','h'+i);hits.children[i].scrollIntoView({block:'nearest'})}};
+const list=()=>{hits.textContent='';if(!q.value.trim()){close();return}
+  if(!found.length){const li=el('li','none','找不到「'+q.value.trim()+'」。試試股票代號，或換成公司簡稱。');hits.append(li)}
+  found.forEach((r,i)=>{const li=el('li');li.id='h'+i;li.setAttribute('role','option');const b=el('b',null,label(r));b.append(el('small',null,r.c+'，'+r.m));li.append(b);
+    if(r.g!=null)li.append(el('span','p '+dir(r.g),pct(r.g)));li.addEventListener('pointerdown',e=>e.preventDefault());li.addEventListener('click',()=>pick(r));hits.append(li)});
+  hits.hidden=false;q.setAttribute('aria-expanded','true')};
+const when=r=>{const tw=isTW(r),o={timeZone:tw?'Asia/Taipei':'America/New_York',month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hourCycle:'h23'};
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-US',o).formatToParts(new Date(r.t*1000)).map(x=>[x.type,x.value]));
+  const day=t=>new Date(t*1000).toLocaleDateString('en-US',{timeZone:o.timeZone});const open=(tw?db.tw:db.us)&&day(r.t)===day(Math.max(...db.rows.filter(x=>x.m===r.m&&x.t).map(x=>x.t)));
+  return[(tw?'':'美東時間 ')+p.month+'/'+p.day+(open?' 盤中 '+p.hour+':'+p.minute:' 收盤'),open]};
+const fact=(dl,t,v,note)=>{const d=el('div');d.append(el('dt',null,t),el('dd',null,v),el('small',null,note));dl.append(d)};
+const show=r=>{card.textContent='';const a=el('article'),h=el('h3',null,label(r));h.append(el('small',null,r.c+'，'+r.m+(r.s?'，'+r.s:'')));a.append(h);
+  if(r.z&&norm(r.z)!==r.N)a.append(el('p','note',r.n));
+  if(r.p==null)a.append(el('p','say','這檔目前沒有可信的報價，可能是成交很少，或資料還在核對。可以點下面的連結看最新資訊。'));
+  else{const[t,open]=when(r),v=el('p','big');v.append(el('strong',null,(isTW(r)?'':'$')+price(r.p)),el('span',dir(r.g),pct(r.g)));a.append(v,el('p','note',t+(isTW(r)?'，單位：新台幣':'，單位：美元')));
+    const now=100000*(1+r.g/100),d=Math.round(now-100000);
+    a.append(el('p','say',d===0?'和前一個交易日相比幾乎沒有變化。':'如果前一個交易日持有 10 萬元的這檔'+(/ETF/.test(r.m)||/^00/.test(r.c)?' ETF':'股票')+'，'+(open?'到現在':'到收盤')+'帳面大約'+(d>0?'多':'少')+' '+money(Math.abs(d))+' 元'+(r.x?'（已排除配息影響）。':isTW(r)?'。':'，還沒算匯率變化。')));
+    if(r.x)a.append(el('p','tip','今天除息，每股配 '+r.x+' 元。股價會先扣掉這筆配息再開始交易，所以價格看起來比昨天低，不全是下跌。'))}
+  const dl=el('dl');
+  if(r.pe)fact(dl,'本益比',r.pe.toFixed(1)+' 倍','股價大約是每股一年獲利的幾倍');
+  if(r.dy)fact(dl,'殖利率',r.dy.toFixed(2)+'%','最近公布的股利占股價多少，以後不一定一樣');
+  if(r.pb)fact(dl,'股價淨值比',r.pb.toFixed(2)+' 倍','股價大約是每股帳面價值的幾倍');
+  if(r.cap)fact(dl,'公司市值',r.cap>=10000?(r.cap/10000).toFixed(2)+' 兆美元':money(r.cap)+' 億美元','買下整間公司大約要多少錢');
+  if(dl.children.length){a.append(dl);if(r.xd){const[,m,d]=r.xd.split('-');a.append(el('p','note','以上比率由證交所以 '+ +m+'/'+ +d+' 收盤價計算。'))}}
+  const l=el('a','more','到 Yahoo 看最新報價和新聞');l.href=isTW(r)?'https://tw.stock.yahoo.com/quote/'+encodeURIComponent(r.y):'https://finance.yahoo.com/quote/'+encodeURIComponent(r.y);l.target='_blank';l.rel='noopener';a.append(l);
+  a.append(el('p','note','只整理公開資料，不代表推薦買賣。'));card.append(a)};
+const pick=r=>{q.value=label(r);close();q.blur();show(r);try{history.replaceState(null,'','#'+(isTW(r)?'tw-':'us-')+r.c.toLowerCase())}catch(e){}};
+const fail=()=>{card.textContent='';card.append(el('p','say','股票資料沒有載入成功，請檢查網路後再試一次。'))};
+const go=()=>{if(!q.value.trim()){close();return}const v=q.value;load().then(()=>{if(v===q.value){found=search(v);list()}}).catch(fail)};
+q.addEventListener('focus',()=>{load().catch(()=>{});q.select();if(innerWidth<700)setTimeout(()=>$('find').scrollIntoView({block:'start'}),250)});q.addEventListener('input',go);q.addEventListener('blur',()=>setTimeout(close,120));
+q.addEventListener('keydown',e=>{const n=found.length;
+  if(e.key==='ArrowDown'&&n){e.preventDefault();mark((on+1)%n)}else if(e.key==='ArrowUp'&&n){e.preventDefault();mark((on-1+n)%n)}
+  else if(e.key==='Enter'&&!e.isComposing){e.preventDefault();load().then(()=>{found=search(q.value);const r=found[Math.max(on,0)];r?pick(r):list()}).catch(fail)}else if(e.key==='Escape')close()});
+[['tw','2330','台積電'],['tw','0050','0050'],['tw','2317','鴻海'],['us','NVDA','輝達'],['us','AAPL','蘋果'],['us','VOO','VOO']].forEach(([m,c,n])=>{const b=el('button',null,n);b.type='button';
+  b.addEventListener('click',()=>load().then(()=>{const r=db.rows.find(r=>r.c===c&&isTW(r)===(m==='tw'));r&&pick(r)}).catch(fail));quick.append(b)});
+const fromHash=()=>{const m=/^#(tw|us)-([a-z0-9-]+)$/.exec(location.hash);if(m)load().then(()=>{const r=db.rows.find(r=>r.c.toLowerCase()===m[2]&&isTW(r)===(m[1]==='tw'));if(r){q.value=label(r);show(r);$('find').scrollIntoView()}}).catch(fail)};
+addEventListener('hashchange',fromHash);fromHash();
+}
+</script></body></html>

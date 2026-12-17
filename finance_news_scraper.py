@@ -17,6 +17,8 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+import stocks
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 log = logging.getLogger(__name__)
 
@@ -94,6 +96,14 @@ def stale_prev_fix(symbol, prev, bars, day, tz):
     return known
 
 
+EXDIV = {}
+
+
+def cash_dividend(symbol, ts):
+    """除息日參考價會先扣掉現金股利，核對時要一起算"""
+    return EXDIV.get((symbol, datetime.fromtimestamp(ts, TPE).date().isoformat()), 0)
+
+
 def fetch_quote(symbol, name="", official=None):
     """
     前一日收盤一律取 range=1d 的 chartPreviousClose。
@@ -121,6 +131,9 @@ def fetch_quote(symbol, name="", official=None):
         prev = stale_prev_fix(symbol, prev, bars, datetime.fromtimestamp(day["regularMarketTime"], tz).date(), tz)
     if not traded and len(bars) > 1:
         known = bars[-2][1]
+        cash = cash_dividend(symbol, day["regularMarketTime"])
+        if known and cash and abs((known - cash) / prev - 1) < 0.002:  # 除息日：昨收扣掉配息才是參考價
+            known = None
         if known is None:
             bars[-2] = (bars[-2][0], prev)
         elif abs(known / prev - 1) > 0.002:
@@ -204,7 +217,7 @@ def check_tw(quote, twse):
     if traded == twse["date"] and not quote["open"]:
         target = quote["price"]
     elif traded > twse["date"] and (traded - twse["date"]).days <= 3:
-        target = quote["prev"]
+        target = quote["prev"] + cash_dividend(quote["symbol"], quote["time"].timestamp())
     else:
         return True
     ok = abs(target / close - 1) < 0.002
@@ -400,7 +413,21 @@ def sector_block(twse):
     return f'''<section class="band sectors"><h2>{head}</h2><p class="note">證交所類股指數，{d.month}/{d.day} 收盤</p><ul>{rows}</ul></section>'''
 
 
-def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news):
+def search_block(n):
+    if not n:
+        return "", ""
+    here = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(here, "search.js"), encoding="utf-8") as f:
+        js = f.read()
+    return f'''<section class="band find" id="find"><h2>查一檔股票</h2>
+<p class="note">台股、美股和 ETF 共約 {n // 100 * 100:,} 檔，輸入代號或名稱</p>
+<div class="box"><label for="q" class="sr">股票代號或名稱</label>
+<input id="q" type="search" placeholder="例如 2330、台積電、NVDA、蘋果" autocomplete="off" autocapitalize="off" spellcheck="false" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list">
+<ul id="hits" role="listbox" hidden></ul></div>
+<p class="quick" id="quick"></p><div id="card" aria-live="polite"></div></section>''', f"<script>{js}</script>"
+
+
+def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_stocks=0):
     now = datetime.now(TPE)
     hi = "".join(f'<li class="{c}"><h3>{t}</h3><p>{b}</p></li>' for t, b, c in highlights(tw, us_idx, us_stocks, macro))
     idx = "".join(f'<li><b>{q["name"]}</b><span class="v">{q["price"]:,.0f}</span><span class="p {cls(q["pct"])}">{pct(q["pct"])}</span></li>' for q in us_idx)
@@ -411,6 +438,7 @@ def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news):
     desc = "每日市場，用聽得懂的話拆解給你看。台股、美股、匯率與財經新聞重點整理。"
     preview = ('<meta name="claude:search" content="台股與美股每日行情頁：加權指數走勢、三個白話重點、財經新聞、類股冷熱、匯率與商品。深藍配金色的一頁式財經網站。">'
                if PREVIEW else "")
+    find, find_js = search_block(n_stocks)
     flag = '<p class="flag">改版預覽，尚未上線。數字為產生當下的真實資料，不會自動更新。</p>' if PREVIEW else ""
     css = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "style.css"), encoding="utf-8").read()
     return f'''<!DOCTYPE html>
@@ -434,6 +462,7 @@ def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news):
 <strong>{tw["price"]:,.0f}</strong><p class="{cls(tw["pct"])}">{pct(tw["pct"])}<span>{tw["change"]:+,.0f} 點</span></p></div>
 {chart(tw)}</div></header>
 <main>
+{find}
 <section class="band three"><h2>今天先看這三件事</h2><ol>{hi}</ol></section>
 <section class="band news"><h2>值得點開的新聞</h2><div class="two">{news_block("台股", tw_news)}{news_block("美股", us_news)}</div></section>
 {sector_block(twse)}
@@ -444,7 +473,7 @@ def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news):
 <footer class="band"><p class="fname">錢線白話文</p>
 <p>想看保險和理財觀念怎麼拆解，到 Instagram 找 <a href="https://instagram.com/wu_wealth_lab" target="_blank" rel="noopener">@wu_wealth_lab</a>。</p>
 <p class="fine">頁面產生時間：{now:%Y/%m/%d %H:%M}（台灣時間）。平日自動更新，實際時間可能延後，請以各區塊標示為準。紅色代表上漲，綠色代表下跌。<br>
-資料來源：臺灣證券交易所、Yahoo Finance；新聞來源：Yahoo 股市、鉅亨網。<br>
+資料來源：臺灣證券交易所、證券櫃檯買賣中心、Nasdaq、Yahoo Finance；新聞來源：Yahoo 股市、鉅亨網。<br>
 本站僅整理公開市場資訊，不構成投資建議，也不推薦任何個股或商品。</p></footer>
 <script>{{
 const c=document.getElementById('chart'),pl=c.querySelector('.plot'),cu=c.querySelector('.cur'),o=c.querySelector('output');
@@ -456,11 +485,12 @@ pl.addEventListener('pointermove',e=>{{const r=pl.getBoundingClientRect();show(M
 pl.addEventListener('pointerdown',e=>{{const r=pl.getBoundingClientRect();show(Math.round((e.clientX-r.left)/r.width*(p.length-1)))}});
 pl.addEventListener('pointerleave',hide);c.addEventListener('blur',hide);
 c.addEventListener('keydown',e=>{{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){{e.preventDefault();show(k+(e.key==='ArrowLeft'?-1:1))}}}});
-}}</script></body></html>
+}}</script>{find_js}</body></html>
 '''
 
 
 def main():
+    EXDIV.update(safe(stocks.load_exdiv, {}))
     twse = safe(fetch_twse, None)
     quote = safe(lambda: fetch_quote("^TWII", "加權指數", twse and twse["tw_prev"]), None)
     tw = [quote] if quote else []
@@ -469,9 +499,12 @@ def main():
         sys.exit(1)
     tw_stocks = [q for q in fetch_many(TW_STOCKS) if check_tw(q, twse)]
     us_idx, us_stocks = same_session(fetch_many(US_INDICES), fetch_many(US_STOCKS))
+    lookup = safe(stocks.build, None)
+    if not lookup:  # 這次沒更新成功就沿用舊檔，卡片上會標示資料時間
+        lookup = {"total": safe(stocks.count_rows, 0)}
     page = render(tw[0], tw_stocks, us_idx, us_stocks,
                   {q["symbol"]: q for q in fetch_many(MACRO)}, twse,
-                  safe(fetch_tw_news, []), safe(fetch_us_news, []))
+                  safe(fetch_tw_news, []), safe(fetch_us_news, []), lookup["total"])
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         f.write(page)
     log.info("已更新 %s", OUTPUT_PATH)
