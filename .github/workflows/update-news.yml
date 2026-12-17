@@ -15,10 +15,10 @@ jobs:
   update:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: '3.11'
 
@@ -28,7 +28,7 @@ jobs:
           pip install -r requirements.txt
 
       - name: Fetch news and rebuild site
-        run: python finance_news_scraper.py
+        run: python backup.py
 
       - name: Commit and push if changed
         run: |
@@ -36,4 +36,5 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add docs/index.html docs/data
           git diff --staged --quiet || git commit -m "🤖 Auto update: Finance news $(date -u +'%Y-%m-%d %H:%M:%S')"
-          git push
+          # 執行期間 Claude 可能已經推了更新、核對過的版本，這時以線上版本為準，不算失敗
+          git push || { git fetch origin main && [ "$(git rev-parse HEAD~1)" != "$(git rev-parse origin/main)" ] && echo "::notice::另一個更新已先完成，這次略過"; }

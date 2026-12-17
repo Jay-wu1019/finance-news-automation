@@ -578,7 +578,7 @@ def main():
     tw = [quote] if quote else []
     if not tw or not check_tw(tw[0], twse):
         log.error("大盤數字缺漏或與證交所不符，保留現有頁面")
-        sys.exit(1)
+        sys.exit(3)  # 3 = 資料來源有問題、舊頁面沒動；其他錯誤碼才是程式壞掉
     tw_stocks = [q for q in fetch_many(TW_STOCKS) if check_tw(q, twse)]
     us_idx, us_stocks = same_session(fetch_many(US_INDICES), fetch_many(US_STOCKS))
     lookup = safe(stocks.build, None)
