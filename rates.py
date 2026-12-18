@@ -11,6 +11,7 @@ import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
@@ -40,12 +41,24 @@ def num(v):
 
 # ---------- 匯率與商品的一年走勢 ----------
 
+def trade_day(symbol, when):
+    """
+    報價屬於哪個交易日。匯率日線以倫敦日期為準；期貨在紐約 18:00 換日，之後算隔天。
+    直接用紐約日期的話，台灣上午的現價會蓋掉前一日收盤，日期也少一天。
+    """
+    if symbol.endswith("=X"):
+        return when.astimezone(ZoneInfo("Europe/London")).date()
+    if symbol.endswith("=F"):
+        return (when.astimezone(ZoneInfo("America/New_York")).replace(tzinfo=None) + timedelta(hours=6)).date()
+    return when.date()
+
+
 def closes(symbol):
     r = json.loads(text(YAHOO + symbol, interval="1d", range="1y"))["chart"]["result"][0]
     tz = timezone(timedelta(seconds=r["meta"].get("gmtoffset", 0)))
     out = {}
     for t, v in zip(r["timestamp"], r["indicators"]["quote"][0]["close"]):
-        d = datetime.fromtimestamp(t, tz).date()
+        d = trade_day(symbol, datetime.fromtimestamp(t, tz))
         if v and d.weekday() < 5:
             out[d] = v
     return out
@@ -69,7 +82,7 @@ def macro_series(quotes):
         if not q or len(pts) < 100:
             continue
         pts = dict(pts)
-        day = q["time"].date()
+        day = trade_day(s, q["time"])
         pts = {d: v for d, v in pts.items() if d < day}
         pts[day] = q["price"]
         series = sorted(pts.items())
