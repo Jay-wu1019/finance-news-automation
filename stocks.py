@@ -12,12 +12,14 @@ import re
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 import requests
 
 log = logging.getLogger(__name__)
 PATH = "docs/data/stocks.json"
 TPE = timezone(timedelta(hours=8))
+NY = ZoneInfo("America/New_York")
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
                          "Chrome/124.0.0.0 Safari/537.36", "Accept": "application/json, text/plain, */*"}
 US_LIMIT = 3000  # 依市值取前幾大
@@ -75,6 +77,7 @@ def load_listed():
         if TW_CODE.match(r["Code"]):
             x = ratio.get(r["Code"], {})
             out.append(row(LISTED, r["Code"], r["Name"].strip(), r["Code"] + ".TW", ref=num(r["ClosingPrice"]), rd=roc(r["Date"]),
+                           chg=num(r["Change"]) or None,  # 除權息和剛上市的股票官方也填 0，不能當成平盤
                            pe=num(x.get("PEratio")), dy=num(x.get("DividendYield")), pb=num(x.get("PBratio")),
                            xd=roc(x["Date"]) if x else None))
     return out
@@ -83,14 +86,17 @@ def load_listed():
 def load_otc():
     """櫃買中心上櫃股票與 ETF（檔案大、回應慢，給長一點時間）"""
     url = "https://www.tpex.org.tw/openapi/v1/tpex_mainboard_daily_close_quotes"
-    try:
-        data = get(url, timeout=100)
-    except Exception as e:  # 這個來源常傳到一半斷線，再試一次
-        log.warning("櫃買中心第一次失敗，重試：%s", e)
-        time.sleep(5)
-        data = get(url, timeout=100)
+    for attempt in range(3):  # 這個來源常傳到一半斷線，最多試三次
+        try:
+            data = get(url, timeout=100)
+            break
+        except Exception as e:
+            if attempt == 2:
+                raise
+            log.warning("櫃買中心第 %d 次失敗，重試：%s", attempt + 1, e)
+            time.sleep(5)
     return [row(OTC, r["SecuritiesCompanyCode"], r["CompanyName"].strip(), r["SecuritiesCompanyCode"] + ".TWO",
-                ref=num(r["Close"]), rd=roc(r["Date"]))
+                ref=num(r["Close"]), rd=roc(r["Date"]), chg=num(r["Change"]))
             for r in data
             if TW_CODE.match(r["SecuritiesCompanyCode"])]
 
@@ -162,15 +168,27 @@ def priced(r, meta, exdiv):
             return None
         if cash:
             r["x"] = cash
+        elif day == r["rd"] and r.get("chg") is not None and ref - r["chg"] > 0:
+            prev = ref - r["chg"]  # 冷門股 Yahoo 的前收常停在更早幾天，同一天就以官方漲跌為準
+        if re.match(r"[1-9]\d{3}$", r["c"]) and abs(p / prev - 1) > 0.105:  # 一般股票單日漲跌停 10%
+            return None
+    elif "last" in r:  # 沿用舊名單的美股，基準要看報價日期：同一天用原本的前收，換日才用上次核對過的收盤價
+        day, (close, seen) = datetime.fromtimestamp(t, NY).date(), r["last"]
+        old_day = seen and datetime.fromtimestamp(seen, NY).date()
+        base = None if not old_day or day < old_day else ref if day == old_day else close
+        if not base or abs(prev / base - 1) > 0.005:
+            return None
+        r["ref"] = base
     elif ref and abs(prev / ref - 1) > 0.005:
         return None
     return p, (p / prev - 1) * 100, t
 
 
-def roll(r, closed):
+def roll(r, closed, us_closed=False):
     """
     沿用舊名單時，把核對基準往前推到最近一次「已核對過的收盤價」，名單連續幾天抓不到也不會過期。
     只有收盤後產生的檔案能這樣做；盤中的價格不是收盤價。
+    美股名單沒有日期，先把（收盤價, 報價時間）記在 last，核對時再決定用哪個基準。
     """
     r = dict(r)
     p, t = r.pop("p", None), r.pop("t", None)
@@ -179,6 +197,9 @@ def roll(r, closed):
         day = datetime.fromtimestamp(t, TPE).date().isoformat()
         if day > r.get("rd", ""):
             r["ref"], r["rd"] = p, day
+            r.pop("chg", None)  # 官方漲跌只屬於原本那一天
+    elif r["m"] == US:
+        r["last"] = (p if us_closed else None, p and t)
     return r
 
 
@@ -186,9 +207,9 @@ def build():
     try:
         with open(PATH, encoding="utf-8") as f:
             data = json.load(f)
-        old, closed = data["rows"], not data["tw"]
+        old, closed, us_closed = data["rows"], not data["tw"], not data["us"]
     except Exception:
-        old, closed = [], False
+        old, closed, us_closed = [], False, False
     rows = []
     for fn, markets in ((load_listed, (LISTED,)), (load_otc, (OTC,)), (load_us, (US, US_ETF))):
         try:
@@ -196,7 +217,7 @@ def build():
             if len(part) < 300:
                 raise ValueError(f"只有 {len(part)} 筆")
         except Exception as e:
-            part = [roll(r, closed) for r in old if r["m"] in markets]
+            part = [roll(r, closed, us_closed) for r in old if r["m"] in markets]
             log.warning("%s 失敗，沿用舊名單 %d 筆：%s", fn.__name__, len(part), e)
         rows += part
     exdiv = load_exdiv()
@@ -221,6 +242,7 @@ def build():
             ok += 1
         elif r["y"] in metas:
             bad.append(r["c"])
+        r.pop("last", None)
     if ok < len(rows) * 0.9:
         raise ValueError(f"只有 {ok}/{len(rows)} 檔有可信的價格，保留舊檔")
 
