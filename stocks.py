@@ -122,7 +122,15 @@ def load_exdiv():
             ("https://openapi.twse.com.tw/v1/exchangeReport/TWT48U_ALL", "Code", "Date", ".TW"),
             ("https://www.tpex.org.tw/openapi/v1/tpex_exright_prepost", "SecuritiesCompanyCode", "ExRrightsExDividendDate", ".TWO")):
         try:
-            for r in get(url, timeout=60):
+            for attempt in range(3):  # 櫃買中心常傳到一半斷線；少了名單，當天除息的股票會核對不過
+                try:
+                    data = get(url, timeout=60)
+                    break
+                except Exception:
+                    if attempt == 2:
+                        raise
+                    time.sleep(5)
+            for r in data:
                 cash = num(r["CashDividend"])
                 if cash:
                     out[(r[code] + suffix, roc(r[day]))] = cash
