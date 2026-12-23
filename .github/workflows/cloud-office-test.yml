@@ -1,0 +1,43 @@
+name: cloud-office Windows 測試
+on:
+  push:
+    paths: ["cloud-office/**", ".github/workflows/cloud-office-test.yml"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: cloud-office
+    env:
+      OFFICE_NO_PAUSE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - name: 第一次安裝
+        run: cmd /c install.cmd install --yes --no-tailscale
+      - name: 改版安裝（保留 token 與資料）
+        run: |
+          $before = (Get-FileHash "$HOME\CloudOffice\office.env").Hash
+          cmd /c install.cmd install --yes --no-tailscale
+          if ($LASTEXITCODE) { exit 1 }
+          if ($before -ne (Get-FileHash "$HOME\CloudOffice\office.env").Hash) { throw "token 被改掉了" }
+          if (-not (Test-Path "$HOME\CloudOffice\backups\*\app\office.py")) { throw "沒有備份舊程式" }
+          if (-not (Test-Path "$HOME\CloudOffice\backups\*\office.db")) { throw "沒有備份資料" }
+      - name: 管理選單
+        run: |
+          "6" | cmd /c "$HOME\CloudOffice\office.cmd"
+          if ($LASTEXITCODE) { exit 1 }
+          "5" | cmd /c "$HOME\CloudOffice\office.cmd"
+          if ($LASTEXITCODE) { exit 1 }
+      - name: 檢查排程工作與權限
+        run: |
+          $t = Get-ScheduledTask -TaskName CloudOffice
+          $t.State; $t.Triggers | Format-List CimClass, Enabled; $t.Triggers.Repetition | Format-List Interval, Duration
+          if ($t.State -ne "Running") { throw "沒有在執行" }
+          icacls "$HOME\CloudOffice\office.env"
+      - name: 失敗時顯示記錄
+        if: failure()
+        run: Get-Content "$HOME\CloudOffice\office.log" -Tail 40 -ErrorAction SilentlyContinue

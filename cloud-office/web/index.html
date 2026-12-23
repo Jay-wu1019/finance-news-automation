@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>雲端辦公室</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<main id="login" hidden>
+  <form id="login-form">
+    <h1>雲端辦公室</h1>
+    <label for="token">貼上你自己的 token</label>
+    <input id="token" type="password" autocomplete="current-password" required>
+    <button class="primary">進入辦公室</button>
+    <p class="error" role="alert"></p>
+  </form>
+</main>
+
+<div id="office" hidden>
+  <header>
+    <h1>雲端辦公室</h1>
+    <dl id="summary"></dl>
+    <div class="me">
+      <button id="avatar-button" title="更換我的頭像（webp、png、jpg，300KB 以內）"></button>
+      <input id="avatar-file" type="file" accept="image/webp,image/png,image/jpeg" hidden>
+      <button id="logout" class="quiet">登出</button>
+    </div>
+  </header>
+  <p id="offline" role="status" hidden>連不上辦公室，會自動重試。</p>
+
+  <div class="columns">
+    <nav aria-label="會議">
+      <button class="primary" data-open="meeting">開新會議</button>
+      <div id="current-meeting"></div>
+      <details id="other-meetings"><summary></summary><ul></ul></details>
+    </nav>
+
+    <section class="room" aria-label="會議室">
+      <div id="scene"><div id="table"><h2></h2><p></p></div><div id="seats"></div></div>
+      <div id="talk" aria-live="polite"></div>
+      <form id="composer">
+        <label class="sr" for="say">發言</label>
+        <textarea id="say" rows="2" maxlength="20000" placeholder="在這場會議發言（Ctrl＋Enter 送出）"></textarea>
+        <button class="primary">發言</button>
+      </form>
+      <div class="actions" id="room-actions">
+        <button data-open="decision">記錄決議</button>
+        <button data-open="close">寫結論並關閉會議</button>
+      </div>
+    </section>
+
+    <aside>
+      <section><div class="head"><h2>任務</h2><button data-open="task">發新任務</button></div><ul id="tasks"></ul></section>
+      <section><div class="head"><h2>決議</h2></div><ul id="decisions"></ul></section>
+      <section><div class="head"><h2>共享記憶</h2><button data-open="memory">寫一筆</button></div><ul id="memories"></ul></section>
+    </aside>
+  </div>
+</div>
+
+<dialog id="dialog"><form id="dialog-form"><h2></h2><div id="fields"></div><p class="error" role="alert"></p>
+  <div class="actions"><button type="button" id="dialog-cancel">取消</button><button class="primary" id="dialog-ok"></button></div>
+</form></dialog>
+<div id="toast" role="alert" hidden></div>
+<script src="/app.js"></script>
+</body>
+</html>
