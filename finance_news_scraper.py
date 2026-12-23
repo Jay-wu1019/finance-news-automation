@@ -102,6 +102,59 @@ def stale_prev_fix(symbol, prev, bars, day, tz):
     return known
 
 
+# Yahoo 的標普、道瓊日線偶爾整晚停在前一天（分鐘線已有新的一天）。這時改用分鐘線最後一筆當收盤，
+# 並用追蹤同一指數的 ETF 當天漲跌幅佐證；那斯達克綜合、費半沒有夠貼近的 ETF，不補。
+INDEX_PROXY = {"^GSPC": "SPY", "^DJI": "DIA"}
+PROXY_TOLERANCE = 0.3  # 指數與 ETF 漲跌幅最多差幾個百分點
+
+
+def stale_index_quote(symbol, name, day, bars):
+    """
+    日線沒落後就回傳 None，照原流程。落後時下列全部成立才採用分鐘線，否則丟出錯誤（頁面顯示暫無）：
+    分鐘線最後一筆在美東 15:59 之後（已收盤）；指數日線最後一根是日線報價那天、收盤等於報價；
+    ETF 報價是分鐘線那天、日線前一根正好是日線報價那天；指數與 ETF 漲跌幅相差不超過 PROXY_TOLERANCE。
+    """
+    etf = INDEX_PROXY.get(symbol)
+    if not etf:
+        return None
+    quoted = datetime.fromtimestamp(day["regularMarketTime"], NY).date()
+    res = get_json(YAHOO + symbol, interval="1m", range="1d")["chart"]["result"][0]
+    pts = [(t, c) for t, c in zip(res.get("timestamp") or [], res["indicators"]["quote"][0]["close"]) if c is not None]
+    if not pts:
+        return None
+    last_t = datetime.fromtimestamp(pts[-1][0], NY)
+    price, today = pts[-1][1], last_t.date()
+    if today <= quoted:
+        return None
+    if (last_t.hour, last_t.minute) < (15, 59):
+        raise ValueError(f"日線停在 {quoted}，分鐘線 {today} 還沒收盤")
+    valid = [(t, c) for t, c in bars if c is not None]
+    if not valid or datetime.fromtimestamp(valid[-1][0], NY).date() != quoted \
+            or abs(valid[-1][1] / day["regularMarketPrice"] - 1) > 0.0005:
+        raise ValueError(f"日線停在 {quoted}，但日線最後一根對不上報價")
+    prev = valid[-1][1]
+    # ETF 現價取 range=1d 的報價（日線當天那根常缺收盤），前一日取日線，兩者日期都要對上
+    ed = get_json(YAHOO + etf, interval="1d", range="1d")["chart"]["result"][0]["meta"]
+    em = get_json(YAHOO + etf, interval="1d", range="1mo")["chart"]["result"][0]
+    eb = [(datetime.fromtimestamp(t, NY).date(), c)
+          for t, c in zip(em["timestamp"], em["indicators"]["quote"][0]["close"])
+          if c is not None and datetime.fromtimestamp(t, NY).date() < today]
+    if datetime.fromtimestamp(ed["regularMarketTime"], NY).date() != today or not eb or eb[-1][0] != quoted:
+        raise ValueError(f"日線停在 {quoted}，{etf} 日期對不上，無法佐證")
+    pct, etf_pct = (price / prev - 1) * 100, (ed["regularMarketPrice"] / eb[-1][1] - 1) * 100
+    if abs(pct - etf_pct) > PROXY_TOLERANCE:
+        raise ValueError(f"分鐘線漲跌 {pct:.2f}% 與 {etf} 的 {etf_pct:.2f}% 差太多")
+    log.info("%s 日線停在 %s，改用 %s 分鐘線收盤 %.2f（%+.2f%%，%s %+.2f%%）",
+             symbol, quoted, today, price, pct, etf, etf_pct)
+    return {
+        "symbol": symbol, "name": name, "price": price, "prev": prev,
+        "change": price - prev, "pct": pct,
+        "time": datetime(today.year, today.month, today.day, 16, 0, tzinfo=NY),
+        "open": False,
+        "history": [(datetime.fromtimestamp(t, NY), c) for t, c in valid] + [(last_t, price)],
+    }
+
+
 EXDIV = {}
 
 
@@ -127,6 +180,9 @@ def fetch_quote(symbol, name="", official=None):
 
     bars = list(zip(month["timestamp"], month["indicators"]["quote"][0]["close"]))
     tz = TPE if symbol.endswith(".TW") or symbol == "^TWII" else NY
+    stale = stale_index_quote(symbol, name, day, bars)
+    if stale:
+        return stale
     if official and len(bars) > 1:
         day_before, today = (datetime.fromtimestamp(t, tz).date() for t, _ in bars[-2:])
         quoted = datetime.fromtimestamp(day["regularMarketTime"], tz).date()
