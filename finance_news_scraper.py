@@ -18,6 +18,7 @@ from zoneinfo import ZoneInfo
 
 import requests
 
+import flow
 import rates
 import stocks
 
@@ -113,7 +114,7 @@ def fetch_quote(symbol, name="", official=None):
     前一日收盤一律取 range=1d 的 chartPreviousClose。
     舊寫法拿「5 日序列倒數第二筆」，Yahoo 偶爾漏掉一天就會比到前兩天，漲跌幅整個錯掉。
     official 是證交所的 (日期, 前一日收盤, 當日收盤)，優先採用：Yahoo 的前一日收盤有時會停在更早幾天。
-    報價比證交所新時，要日線的前一根正好是證交所那一天、收盤也相符，才拿證交所收盤當前一日收盤。
+    報價比證交所新時，要日線的前一根正好是證交所那一天、收盤也相符（或 Yahoo 那天漏了收盤價），才拿證交所收盤當前一日收盤。
     """
     day = get_json(YAHOO + symbol, interval="1d", range="1d")["chart"]["result"][0]["meta"]
     month = get_json(YAHOO + symbol, interval="1d", range="1mo")["chart"]["result"][0]
@@ -125,10 +126,10 @@ def fetch_quote(symbol, name="", official=None):
 
     bars = list(zip(month["timestamp"], month["indicators"]["quote"][0]["close"]))
     tz = TPE if symbol.endswith(".TW") or symbol == "^TWII" else NY
-    if official and len(bars) > 1 and bars[-2][1]:
+    if official and len(bars) > 1:
         day_before, today = (datetime.fromtimestamp(t, tz).date() for t, _ in bars[-2:])
         quoted = datetime.fromtimestamp(day["regularMarketTime"], tz).date()
-        if today == quoted and day_before == official[0] and abs(bars[-2][1] / official[2] - 1) < 0.002:
+        if today == quoted and day_before == official[0] and (bars[-2][1] is None or abs(bars[-2][1] / official[2] - 1) < 0.002):
             prev = official[2]
     traded = symbol.endswith(("=X", "=F"))  # 匯率/期貨的結算價與日線收盤定義不同，不互相比對
     if not traded:
@@ -505,7 +506,7 @@ SHEET = '''<dialog id="sheet" aria-labelledby="st"><div class="in"><header><h2 i
 <div id="sb"></div></div></dialog>'''
 
 
-def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_stocks=0, series=None, bonds=None):
+def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_stocks=0, series=None, bonds=None, money=None):
     series, bonds = series or {}, bonds or []
     now = datetime.now(TPE)
     hi = "".join(f'<li class="{c}"><h3>{t}</h3><p>{b}</p></li>' for t, b, c in highlights(tw, us_idx, us_stocks, macro))
@@ -546,6 +547,7 @@ def render(tw, tw_stocks, us_idx, us_stocks, macro, twse, tw_news, us_news, n_st
 {find}
 <section class="band three"><h2>今天先看這三件事</h2><ol>{hi}</ol></section>
 <section class="band news"><h2>值得點開的新聞</h2><div class="two">{news_block("台股", tw_news)}{news_block("美股", us_news)}</div></section>
+{flow.block(money)}
 {sector_block(twse)}
 <section class="band us"><h2>美股四大指數</h2><p class="note">{us_stamp}</p><ul class="cells">{idx or "<li>暫無資料</li>"}</ul></section>
 <section class="band"><h2>大家熟悉的公司</h2><div class="two">{stock_block("台股", tw_stocks, stamp(tw), False)}{stock_block("美股", us_stocks, us_stamp, True)}</div></section>
@@ -590,7 +592,8 @@ def main():
     page = render(tw[0], tw_stocks, us_idx, us_stocks,
                   macro, twse,
                   safe(fetch_tw_news, []), safe(fetch_us_news, []), lookup["total"],
-                  safe(lambda: rates.macro_series(macro), {}), safe(lambda: rates.load_bonds(OUTPUT_PATH), []))
+                  safe(lambda: rates.macro_series(macro), {}), safe(lambda: rates.load_bonds(OUTPUT_PATH), []),
+                  safe(flow.load, {}))
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         f.write(page)
     log.info("已更新 %s", OUTPUT_PATH)
