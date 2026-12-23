@@ -18,7 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 SERVICE = "cloud-office"
 PROTOCOLS = ("2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05")
 MAX_BODY = 1024 * 1024
@@ -548,7 +548,9 @@ def check_args(schema, args):
 # ---------- HTTP ----------
 
 STATIC = {"/": ("index.html", "text/html; charset=utf-8"), "/app.js": ("app.js", "text/javascript; charset=utf-8"),
-          "/style.css": ("style.css", "text/css; charset=utf-8")}
+          "/style.css": ("style.css", "text/css; charset=utf-8"),
+          "/manifest.webmanifest": ("manifest.webmanifest", "application/manifest+json; charset=utf-8"),
+          "/icon-192.png": ("icon-192.png", "image/png"), "/icon-512.png": ("icon-512.png", "image/png")}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -644,7 +646,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, (WEB / name).read_bytes(), mime, {
                 "Cache-Control": "no-cache",
                 "Content-Security-Policy": "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; "
-                                           "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
+                                           "connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"})
         if path == "/mcp":
             if not self.identify(False):
                 return self.unauthorized()

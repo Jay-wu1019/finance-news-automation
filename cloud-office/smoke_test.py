@@ -167,6 +167,9 @@ class OfficeTest(unittest.TestCase):
 
     def test_web_and_avatar(self):
         self.assertEqual(http(self.base + "/")[0], 200)
+        manifest = json.loads(http(self.base + "/manifest.webmanifest")[2])
+        for icon in manifest["icons"]:
+            self.assertTrue(http(self.base + icon["src"])[2].startswith(b"\x89PNG"))
         self.assertEqual(http(self.base + "/../office.py")[0], 404)
         self.assertEqual(http(self.base + "/api/login", {"token": "x"}, {"X-Office": "1"})[0], 401)
         cookie = self.login("Muse")
