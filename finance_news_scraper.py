@@ -11,6 +11,7 @@ import logging
 import os
 import re
 import sys
+import time
 import xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
@@ -160,15 +161,23 @@ def fetch_quote(symbol, name="", official=None):
 
 
 def fetch_many(items):
-    out = []
-    for item in items:
-        symbol, name = item if isinstance(item, tuple) else (item, "")
-        try:
-            out.append(fetch_quote(symbol, name))
-        except Exception as e:
-            log.warning("跳過 %s：%s", symbol, e)
-    return out
-
+    """逐一抓報價；沒通過核對的等 20 秒再抓一次（Yahoo 常短暫回傳舊資料），仍不行才跳過。順序不變。"""
+    items = [i if isinstance(i, tuple) else (i, "") for i in items]
+    got, todo = {}, items
+    for attempt in range(2):
+        failed = []
+        for symbol, name in todo:
+            try:
+                got[symbol] = fetch_quote(symbol, name)
+            except Exception as e:
+                failed.append((symbol, name))
+                log.warning("%s %s：%s", "重抓" if attempt == 0 else "跳過", symbol, e)
+        if not failed:
+            break
+        todo = failed
+        if attempt == 0:
+            time.sleep(20)
+    return [got[s] for s, _ in items if s in got]
 
 def fetch_macro():
     """
