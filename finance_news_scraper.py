@@ -60,7 +60,8 @@ NEWS_BLOCK = re.compile(
     "喊[^，,！!？?\\s]{0,10}?[\\d,.萬千]+[元點]|喊行情|受惠股|看好.{0,3}這[一1]?類股|點名.{0,6}[「」『』]|[\\d,.萬千]+點就是|就是底部|等不到[\\d,.萬千]+點|"
     "布局良機|預[計估期]重返|概念股.{0,4}(?:起飛|噴發|爆發|大漲)|親兒子|\\d字頭|配息率[\\d.]+%|績效稱冠|點評\\s?\\d{4,6}|\\d{1,2}強(?!颱|震)|列.{0,10}首選|\\d{4}年首選|年度首選|首選股|"
     "(?:有望|可望)(?:突破|站上|挑戰)[\\d,.萬千]+點|[\\d,.]+萬點.{0,20}(?:有望|可望)(?:突破|站上|挑戰)|"
-    "名單一次看|別急著[買賣砍追]|[今明後]年也?不買|(?:竟|恐)?只剩[\\d,.萬千]+點|逢低.{0,4}布局|可換[\\d,.]+張|口袋名單|狂[買賣掃].{0,4}這")
+    "名單一次看|別急著[買賣砍追]|[今明後]年也?不買|(?:竟|恐)?只剩[\\d,.萬千]+點|逢低.{0,4}布局|可換[\\d,.]+張|口袋名單|狂[買賣掃].{0,4}這|"
+    "喊.{0,8}?[「『]?可以[買進]|逃命還是進場|績效飆")
 # 同一個主角一次只留一則，避免整排都是同一家公司
 NEWS_TOPICS = ["台積電", "黃仁勳|輝達", "川普", "鴻海", "聯發科", "Google", "特斯拉|馬斯克", "比特幣"]
 
@@ -71,6 +72,17 @@ def get_json(url, **params):
     r = requests.get(url, headers=HEADERS, params=params or None, timeout=20)
     r.raise_for_status()
     return r.json()
+
+
+def get_json_retry(url, waits=(4, 10, 20)):
+    """證交所 openapi 常斷線（connection reset），多試幾次再放棄"""
+    for w in waits:
+        try:
+            return get_json(url)
+        except Exception as e:
+            log.warning("%s 失敗，%d 秒後重試：%s", url.rsplit("/", 1)[-1], w, e)
+            time.sleep(w)
+    return get_json(url)
 
 
 def intraday_prev(symbol, day, tz):
@@ -287,7 +299,7 @@ def roc_date(text):
 
 def fetch_twse():
     """證交所公開資料：類股指數，以及用來核對 Yahoo 的官方收盤價"""
-    rows = get_json(TWSE + "MI_INDEX")
+    rows = get_json_retry(TWSE + "MI_INDEX")
     day = roc_date(rows[0]["日期"])
     sectors, official, tw_prev = [], {}, None
     for r in rows:
@@ -301,7 +313,7 @@ def fetch_twse():
                 sectors.append((SECTORS[r["指數"]], -pct if r["漲跌"] == "-" else pct))
         except ValueError:
             continue
-    stocks = get_json(TWSE + "STOCK_DAY_ALL")
+    stocks = get_json_retry(TWSE + "STOCK_DAY_ALL")
     if stocks and roc_date(stocks[0]["Date"]) == day:
         codes = {s for s, _ in TW_STOCKS}
         for r in stocks:

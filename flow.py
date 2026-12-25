@@ -16,16 +16,17 @@ TPE = timezone(timedelta(hours=8))
 
 
 def get(url, **params):
-    for i in range(2):
+    waits = (4, 10, 20)  # 證交所網站常斷線（connection reset），多等幾次再放棄
+    for i in range(len(waits) + 1):
         try:
-            time.sleep(0.6)  # 證交所網站有流量限制，放慢一點
+            time.sleep(1.1)  # 證交所網站有流量限制，每次間隔至少 1 秒
             r = requests.get(url, headers=HEADERS, params=params or None, timeout=40)
             r.raise_for_status()
             return r.json()
         except Exception:
-            if i:
+            if i == len(waits):
                 raise
-            time.sleep(4)
+            time.sleep(waits[i])
 
 
 def rwd(path, **params):
