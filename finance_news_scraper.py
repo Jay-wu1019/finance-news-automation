@@ -61,7 +61,8 @@ NEWS_BLOCK = re.compile(
     "布局良機|預[計估期]重返|概念股.{0,4}(?:起飛|噴發|爆發|大漲)|親兒子|\\d字頭|配息率[\\d.]+%|績效稱冠|點評\\s?\\d{4,6}|\\d{1,2}強(?!颱|震)|列.{0,10}首選|\\d{4}年首選|年度首選|首選股|"
     "(?:有望|可望)(?:突破|站上|挑戰)[\\d,.萬千]+點|[\\d,.]+萬點.{0,20}(?:有望|可望)(?:突破|站上|挑戰)|"
     "名單一次看|別急著[買賣砍追]|[今明後]年也?不買|(?:竟|恐)?只剩[\\d,.萬千]+點|逢低.{0,4}布局|可換[\\d,.]+張|口袋名單|狂[買賣掃].{0,4}這|"
-    "喊.{0,8}?[「『]?可以[買進]|逃命還是進場|績效飆")
+    "喊.{0,8}?[「『]?可以[買進]|逃命還是進場|績效飆|"
+    "身價.{0,4}[百千\\d]+億|私下.{0,4}(?:近況|生活)|近況曝")
 # 同一個主角一次只留一則，避免整排都是同一家公司
 NEWS_TOPICS = ["台積電", "黃仁勳|輝達", "川普", "鴻海", "聯發科", "Google", "特斯拉|馬斯克", "比特幣"]
 
@@ -171,7 +172,7 @@ def stale_index_quote(symbol, name, day, bars):
 
 def holiday_prev_fix(symbol, price, prev, bars, day, tz):
     """
-    期貨休市日（例如聖誕節）Yahoo 會把 range=1d 換到沒有交易的新一天，chartPreviousClose 直接等於現價，
+    期貨與 VIX 休市日（例如聖誕節）Yahoo 會把 range=1d 換到沒有交易的新一天，chartPreviousClose 直接等於現價，
     漲跌幅變成 0.00%。只有下列全部成立才改用日線前一根收盤：
     前一日收盤與現價完全相同；日線最後一根就是報價當天、收盤等於現價；前一根有收盤價。
     """
@@ -210,6 +211,10 @@ def fetch_quote(symbol, name="", official=None):
 
     bars = list(zip(month["timestamp"], month["indicators"]["quote"][0]["close"]))
     tz = TPE if symbol.endswith(".TW") or symbol == "^TWII" else NY
+    # 休市日 Yahoo 會在日線尾端多放一根沒有收盤價的新日期，先拿掉，否則「前一根」會變成報價當天自己
+    while len(bars) > 1 and bars[-1][1] is None \
+            and datetime.fromtimestamp(bars[-1][0], tz).date() > datetime.fromtimestamp(day["regularMarketTime"], tz).date():
+        bars.pop()
     stale = stale_index_quote(symbol, name, day, bars)
     if stale:
         return stale
@@ -219,7 +224,7 @@ def fetch_quote(symbol, name="", official=None):
         if today == quoted and day_before == official[0] and (bars[-2][1] is None or abs(bars[-2][1] / official[2] - 1) < 0.002):
             prev = official[2]
     traded = symbol.endswith(("=X", "=F"))  # 匯率/期貨的結算價與日線收盤定義不同，不互相比對
-    if symbol.endswith("=F"):
+    if symbol.endswith("=F") or symbol.startswith("^") and symbol != "^TWII":  # VIX 等美股指數休市日也會這樣
         prev = holiday_prev_fix(symbol, price, prev, bars, datetime.fromtimestamp(day["regularMarketTime"], tz).date(), tz)
     if not traded:
         prev = stale_prev_fix(symbol, prev, bars, datetime.fromtimestamp(day["regularMarketTime"], tz).date(), tz)
@@ -309,8 +314,14 @@ def fetch_twse():
                 points = abs(float(r["漲跌點數"].replace(",", "")))
                 tw_prev = (day, round(close + (points if r["漲跌"] == "-" else -points), 2), close)
             elif r["指數"] in SECTORS:
-                pct = abs(float(r["漲跌百分比"]))
-                sectors.append((SECTORS[r["指數"]], -pct if r["漲跌"] == "-" else pct))
+                if r["漲跌百分比"] == "--":  # 變動不到 0.005% 時官方填「--」，用點數換算，不能整列漏掉
+                    close, points = (float(r[k].replace(",", "")) for k in ("收盤指數", "漲跌點數"))
+                    pct = round(points / close * 100, 2)
+                    if pct > 0.01:
+                        continue
+                else:
+                    pct = abs(float(r["漲跌百分比"]))
+                sectors.append((SECTORS[r["指數"]], -pct if r["漲跌"] == "-" and pct else pct))
         except ValueError:
             continue
     stocks = get_json_retry(TWSE + "STOCK_DAY_ALL")
