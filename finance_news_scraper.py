@@ -157,6 +157,22 @@ def stale_index_quote(symbol, name, day, bars):
     }
 
 
+def holiday_prev_fix(symbol, price, prev, bars, day, tz):
+    """
+    期貨休市日（例如聖誕節）Yahoo 會把 range=1d 換到沒有交易的新一天，chartPreviousClose 直接等於現價，
+    漲跌幅變成 0.00%。只有下列全部成立才改用日線前一根收盤：
+    前一日收盤與現價完全相同；日線最後一根就是報價當天、收盤等於現價；前一根有收盤價。
+    """
+    if abs(prev - price) > 1e-9 or len(bars) < 2 or not bars[-1][1] or not bars[-2][1]:
+        return prev
+    last_day = datetime.fromtimestamp(bars[-1][0], tz).date()
+    if last_day != day or abs(bars[-1][1] / price - 1) > 0.0005:
+        return prev
+    log.info("%s 前一日收盤等於現價（休市日），改用 %s 日線的 %s",
+             symbol, datetime.fromtimestamp(bars[-2][0], tz).date(), bars[-2][1])
+    return bars[-2][1]
+
+
 EXDIV = {}
 
 
@@ -191,6 +207,8 @@ def fetch_quote(symbol, name="", official=None):
         if today == quoted and day_before == official[0] and (bars[-2][1] is None or abs(bars[-2][1] / official[2] - 1) < 0.002):
             prev = official[2]
     traded = symbol.endswith(("=X", "=F"))  # 匯率/期貨的結算價與日線收盤定義不同，不互相比對
+    if symbol.endswith("=F"):
+        prev = holiday_prev_fix(symbol, price, prev, bars, datetime.fromtimestamp(day["regularMarketTime"], tz).date(), tz)
     if not traded:
         prev = stale_prev_fix(symbol, prev, bars, datetime.fromtimestamp(day["regularMarketTime"], tz).date(), tz)
     if not traded and len(bars) > 1:
