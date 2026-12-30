@@ -450,12 +450,43 @@ def copy_token(tokens):
     say(f"「{name}」的 token 已複製到剪貼簿。貼好之後，請再隨便複製一段文字把它蓋掉。")
 
 
+def connect_claude(tokens, port):
+    """把秘書接到這台電腦的 Claude Code（使用者層級設定，每個專案都能用）。同一台電腦直接走本機，不必經過 Tailscale。"""
+    if SECRETARY not in tokens:
+        raise Stop("名單裡沒有秘書")
+    base = f"http://127.0.0.1:{port}"
+    check_access(base, {SECRETARY: tokens[SECRETARY]})
+    path = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home()) / ".claude.json"
+    config = {}
+    if path.exists():
+        try:
+            config = json.loads(path.read_text(encoding="utf-8-sig"))
+        except ValueError:
+            raise Stop(f"{path} 的格式有問題，我沒有更動它") from None
+    servers = config.setdefault("mcpServers", {}) if isinstance(config, dict) else None
+    if not isinstance(servers, dict):
+        raise Stop(f"{path} 的格式有問題，我沒有更動它")
+    old = servers.get("office")
+    if old and not re.match(r"http://127\.0\.0\.1:|https://[^/]+\.ts\.net[:/]", str(old.get("url"))):
+        raise Stop("Claude Code 已經有另一個叫 office 的連線，我沒有更動它")
+    if path.exists():
+        folder = BACKUPS / stamp()
+        folder.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(path, folder / "claude.json")
+    servers["office"] = {"type": "http", "url": base + "/mcp", "headers": {"Authorization": f"Bearer {tokens[SECRETARY]}"}}
+    temp = path.with_name(".claude.json.office-tmp")
+    temp.write_text(json.dumps(config, ensure_ascii=False, indent=2), encoding="utf-8")
+    os.replace(temp, path)
+    say("秘書已接到這台電腦的 Claude Code。請重新打開 Claude，在「本機」開一個新對話。")
+
+
 def menu(_opts):
     tokens, roles, port = load_config()
     if not tokens:
         raise Stop("還沒有安裝辦公室")
     base = f"http://127.0.0.1:{port}"
-    say("1. 複製某位成員的 token\n2. 新增成員\n3. 換一組 token（外流時用）\n4. 備份資料\n5. 重新啟動\n6. 檢查狀態")
+    say("1. 複製某位成員的 token\n2. 新增成員\n3. 換一組 token（外流時用）\n4. 備份資料\n5. 重新啟動\n6. 檢查狀態\n"
+        "7. 把秘書接到這台電腦的 Claude Code（請先完全關閉 Claude）")
     choice = input("要做什麼？輸入數字：").strip()
     if choice == "1":
         copy_token(tokens)
@@ -471,7 +502,7 @@ def menu(_opts):
         name = pick(tokens)
         tokens[name] = new_token()
         save_config(tokens, roles, port)
-        say(f"「{name}」的舊 token 已失效，用選項 1 複製新的。")
+        say(f"「{name}」的舊 token 已失效，用選項 1 複製新的。" + ("秘書請再執行一次選項 7。" if name == SECRETARY else ""))
     elif choice == "4":
         folder = BACKUPS / stamp()
         backup_db(folder)
@@ -482,6 +513,8 @@ def menu(_opts):
     elif choice == "6":
         check_access(base, tokens)
         say(f"辦公室正常，{len(tokens)} 位成員的身分都正確")
+    elif choice == "7":
+        connect_claude(tokens, port)
     else:
         raise Stop("沒有這個選項")
 

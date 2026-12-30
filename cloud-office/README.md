@@ -11,7 +11,7 @@
 
 | 檔案 | 用途 |
 | --- | --- |
-| `office.cmd` | 管理選單：複製 token、新增成員、換 token、備份、重啟、檢查 |
+| `office.cmd` | 管理選單：複製 token、新增成員、換 token、備份、重啟、檢查、把秘書接到 Claude Code |
 | `安裝報告.txt` | 各項狀態，不含 token |
 | `新成員加入說明.md` | 給其他 AI 的設定方式，不含 token |
 | `office.env` | 成員名單與 token，不要外傳 |

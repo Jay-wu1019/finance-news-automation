@@ -32,6 +32,16 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           "5" | cmd /c "$HOME\CloudOffice\office.cmd"
           if ($LASTEXITCODE) { exit 1 }
+      - name: 把秘書接到 Claude Code
+        run: |
+          '{"keep": "保留", "mcpServers": {"other": {"command": "x"}}}' | Set-Content "$HOME\.claude.json" -Encoding utf8
+          "7" | cmd /c "$HOME\CloudOffice\office.cmd"
+          if ($LASTEXITCODE) { exit 1 }
+          $c = Get-Content "$HOME\.claude.json" -Raw -Encoding utf8 | ConvertFrom-Json
+          if ($c.keep -ne "保留" -or -not $c.mcpServers.other) { throw "原有設定不見了" }
+          $body = '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"office_status"}}'
+          $r = Invoke-RestMethod $c.mcpServers.office.url -Method Post -Body $body -ContentType application/json -Headers @{Authorization = $c.mcpServers.office.headers.Authorization}
+          if (($r.result.content[0].text | ConvertFrom-Json).you -ne "秘書") { throw "身分不是秘書" }
       - name: 檢查排程工作與權限
         run: |
           $t = Get-ScheduledTask -TaskName CloudOffice
